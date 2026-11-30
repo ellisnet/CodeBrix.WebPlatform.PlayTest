@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PlayTestSite.BuildFrontend</AssemblyName>
+    <RootNamespace>PlayTestSite.BuildFrontend</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      ONE version for every CodeBrix.WebPlatform package (the same as in the backend's project file) and the ONE
+      version of the CodeBrix.WebPlatform.WebGpu packages (built and published together; they pin
+      CodeBrix.WebPlatform.Core EXACTLY at the WebPlatformPackageVersion below). FOR NOW both are UNPUBLISHED versions
+      from the repository's temporary feed (temp-packages/, see MAINTAINER-README.txt).
+    -->
+    <WebPlatformPackageVersion>1.0.333.404</WebPlatformPackageVersion>
+    <WebGpuPackageVersion>1.0.333.1244</WebGpuPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      CodeBrix.WebPlatform.FrontendBuilder brings Core, BackendMapper, WasmShrink (wasm-opt), CodeBrix.LibGit2 and
+      CodeBrix.RustTools with it, and copies the platform's crates beside this program (frontend-crates/).
+    -->
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+    <!--
+      The canvas page's graphics: codebrix-webgpu-graphics as a crate bundle, and through its dependency the WebGpu
+      package's bundle (wgpu, glam and the canvas host codebrix-webgpu). Program registers both.
+    -->
+    <PackageReference Include="CodeBrix.WebPlatform.WebGpu.Graphics.ApacheLicenseForever" Version="$(WebGpuPackageVersion)" />
+  </ItemGroup>
+
+  <!--
+    dx and wasm-bindgen: the host-tools package of the machine this program is built and run on. All five are named,
+    each only on its own platform; the package copies its programs beside this program (frontend-tools/<rid>/).
+  -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'X64'">
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.LinuxX64.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'Arm64'">
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.LinuxArm64.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'X64'">
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.WindowsX64.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'Arm64'">
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.MacOSArm64.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'X64'">
+    <PackageReference Include="CodeBrix.WebPlatform.FrontendBuilder.MacOSX64.ApacheLicenseForever" Version="$(WebPlatformPackageVersion)" />
+  </ItemGroup>
+
+</Project>

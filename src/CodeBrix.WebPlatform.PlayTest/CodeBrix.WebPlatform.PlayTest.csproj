@@ -1,0 +1,103 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>CodeBrix.WebPlatform.PlayTest</AssemblyName>
+    <RootNamespace>CodeBrix.WebPlatform.PlayTest</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Source and PDB paths compiled into the assembly are written relative to the repository root ("/_/..."), so
+         the packed library carries no path of the machine it was built on. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../..'))=/_/</PathMap>
+  </PropertyGroup>
+
+  <!--
+    Package / assembly version: date-stamped and auto-incrementing.
+
+    Format:  1.<x>.<y>.<z>   (every field is derived from UTC "now")
+
+      1  (major)     Always 1 for this library.
+      x  (minor)     Whole years since $(_VersionBaseYear).
+                     With base 2026: 2026=0, 2027=1, 2028=2, ...
+      y  (build)     Day of year, 1-based inclusive, UTC.
+                     Jan 1 = 1, Feb 1 = 32, Dec 31 = 365 (366 in a leap year).
+      z  (revision)  Minute of day, UTC, range 0 to 1439.
+                     00:00 = 0, 23:59 = 1439.
+
+    The version is always strictly increasing over time:
+      * within a day, z grows;
+      * at a day boundary, y increments and outranks z resetting to 0;
+      * at a (UTC) year boundary, x increments and outranks y and z resetting.
+
+    Notes / caveats:
+      * All fields read from System.DateTime.UtcNow, so a local dev build and a
+        UTC CI build agree on the value. Math.Floor on the minutes keeps z in
+        0..1439 (plain rounding could land on 1440 late in the day).
+      * Because the value depends on the clock, every build produces a NEW
+        version. With GeneratePackageOnBuild=true that means a fresh .nupkg on
+        each build, and two builds in the SAME UTC minute produce the SAME
+        version (so do not publish two packages from within one minute).
+      * This is date-stamp versioning, not SemVer: minor encodes the year and
+        major is pinned to 1, so major/minor do not signal API compatibility.
+      * To re-baseline the minor number, change _VersionBaseYear below.
+  -->
+  <PropertyGroup>
+    <_VersionBaseYear>2026</_VersionBaseYear>
+    <_VersionYears>$([MSBuild]::Subtract($([System.DateTime]::UtcNow.Year), $(_VersionBaseYear)))</_VersionYears>
+    <_VersionDayOfYear>$([System.DateTime]::UtcNow.DayOfYear)</_VersionDayOfYear>
+    <_VersionMinuteOfDay>$([System.Convert]::ToInt32($([System.Math]::Floor($([System.DateTime]::UtcNow.TimeOfDay.TotalMinutes)))))</_VersionMinuteOfDay>
+    <BuildVersion>1.$(_VersionYears).$(_VersionDayOfYear).$(_VersionMinuteOfDay)</BuildVersion>
+    <Version>$(BuildVersion)</Version>
+    <AssemblyVersion>$(BuildVersion)</AssemblyVersion>
+    <FileVersion>$(BuildVersion)</FileVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever</PackageId>
+    <Product>CodeBrix.WebPlatform.PlayTest</Product>
+    <Title>CodeBrix.WebPlatform.PlayTest</Title>
+    <Authors>Jeremy Ellis</Authors>
+    <Description>User-level tests, written in C#, for CodeBrix.WebPlatform web applications: a test drives a real installed browser (Chrome, Edge or Firefox) the way a user would - pressing buttons, typing text, moving between pages - and asserts on what the user would see, through lazy, strict, retrying locators, auto-waiting actions and retrying assertions. The browser is driven directly from .NET over its own automation protocol, with no Node.js and nothing downloaded.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageIcon>icon-codebrix-128.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Copyright>Copyright (c) 2026 Jeremy Ellis and contributors</Copyright>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
+    <IsPackable>true</IsPackable>
+    <PackageTags>web;testing;ui-testing;end-to-end;browser;automation;chrome;edge;firefox;CodeBrix</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\icon-codebrix-128.png" Pack="true" PackagePath="" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="" />
+    <None Include="..\..\AGENT-README.txt" Pack="true" PackagePath="" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The runner adapters are SOURCE compiled into consuming test projects by the buildTransitive targets (they
+         bind to the consumer's own Microsoft.Testing.Platform and xUnit versions), so they are never compiled into
+         this assembly, and the library has no test-runner reference. The targets file is named after the PackageId
+         so NuGet imports it automatically. -->
+    <Compile Remove="buildTransitive/**/*.cs" />
+    <Content Include="buildTransitive/*.cs" Pack="true" PackagePath="buildTransitive/" />
+    <Content Include="buildTransitive/CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever.targets" Pack="true" PackagePath="buildTransitive/CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever.targets" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The launch layer's one dependency (Hosting/): it hosts a backend inside the test process (WebApplicationFactory
+         with Kestrel) and brings the ASP.NET Core shared framework. Its buildTransitive targets give a consuming test
+         project the backend's content root, so the consumer needs no MSBuild of its own. Keep every default asset:
+         excluding build/buildTransitive here would be written into the package's dependency and switch those targets
+         off for consumers. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <!-- Decodes PNG screenshots for the pixel statistics (Evidence/); only Evidence/ImagingPngReader.cs uses it. -->
+    <PackageReference Include="CodeBrix.Imaging.ApacheLicenseForever" Version="1.0.320.279" />
+  </ItemGroup>
+
+</Project>

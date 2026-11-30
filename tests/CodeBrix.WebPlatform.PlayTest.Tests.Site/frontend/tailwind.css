@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@source "./src/**/*.rs";
+
+/*
+  The PlayTest Site's own rules (everything else is Tailwind classes in the Rust source). The site's
+  Content-Security-Policy allows stylesheets from the site only and no inline style attributes, so a rule a class
+  cannot express lives here.
+*/
+
+/* The actions page's moving button: slides right for one second, then stays where it stopped. */
+@keyframes playtest-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(240px); }
+}
+
+.playtest-slide {
+  animation: playtest-slide 1s ease-in-out forwards;
+}
+
+/* The canvas page's animations (screenshot tests): a square that turns for ever, and one that slides 200 px in four
+   seconds, once, from when the page appears, then stays where it stopped. */
+@keyframes playtest-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.playtest-spin {
+  animation: playtest-spin 1s linear infinite;
+}
+
+@keyframes playtest-slow-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(200px); }
+}
+
+.playtest-slow-slide {
+  animation: playtest-slow-slide 4s linear forwards;
+}

@@ -1,0 +1,90 @@
+[package]
+name = "playtestsite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The frontend application of the PlayTest Site, the fixture application the CodeBrix.WebPlatform.PlayTest library's own tests drive: one page per kind of control and interaction, each writing what happened into a status line and a log, in Rust and Dioxus compiled to WebAssembly."
+license = "Apache-2.0"
+
+[dependencies]
+# The platform's shared crate (the one set-up call, the REST and SignalR clients, the browser helpers), written into
+# `platform/` by the build program; the generated client code (src/generated) uses it.
+codebrix-webplatform = { path = "platform/codebrix-webplatform" }
+dioxus = { version = "=0.7.10", default-features = false, features = ["minimal", "web", "router", "document", "mounted", "asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The canvas page only: the WebGPU context and canvas host (the CodeBrix.WebPlatform.WebGpu package's crate bundle)
+# and the graphics library's SpriteBatch of shapes (the CodeBrix.WebPlatform.WebGpu.Graphics package's bundle).
+codebrix-webgpu = "1.12"
+codebrix-webgpu-graphics = "1.10"
+# The browser, through its bindings, at the versions the platform's crate set carries. Every feature below is one
+# a page uses: dialogs, the clipboard, storage, media queries, permissions, a WebSocket, a 2D canvas, plain Web Audio,
+# a shadow root, files and drag data.
+web-sys = { version = "=0.3.107", features = [
+    "AudioContext",
+    "AudioContextState",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "AudioScheduledSourceNode",
+    "BaseAudioContext",
+    "BeforeUnloadEvent",
+    "BinaryType",
+    "CanvasRenderingContext2d",
+    "Clipboard",
+    "CloseEvent",
+    "DataTransfer",
+    "Document",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "GainNode",
+    "HtmlCanvasElement",
+    "HtmlCollection",
+    "HtmlDialogElement",
+    "HtmlDocument",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlOptionElement",
+    "HtmlSelectElement",
+    "KeyboardEvent",
+    "Location",
+    "MediaQueryList",
+    "MessageEvent",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "OscillatorNode",
+    "OscillatorType",
+    "Permissions",
+    "PermissionState",
+    "PermissionStatus",
+    "PointerEvent",
+    "ShadowRoot",
+    "ShadowRootInit",
+    "ShadowRootMode",
+    "Storage",
+    "TouchEvent",
+    "TouchList",
+    "WebSocket",
+    "WheelEvent",
+    "Window",
+    "console",
+] }
+js-sys = "=0.3.107"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "=0.4.80"
+
+[features]
+# Hot reload for `dx serve`; never enabled for a build that ships.
+devtools = ["dioxus/devtools"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+# A panic ends the WebAssembly: the panic hook (main.rs) writes "panicked: ..." to the console as an error, then the
+# browser reports WebAssembly's "RuntimeError: unreachable" as an uncaught error (the network page's panic button).
+panic = "abort"
+# No `strip`: wasm-bindgen needs the custom sections the linker writes; wasm-opt shrinks the file afterwards.

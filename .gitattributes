@@ -1,0 +1,24 @@
+# Line endings: LF, everywhere, on every platform.
+#
+# These rules stop a checkout from changing the committed LF files
+# (core.autocrlf=true on Windows would expand LF to CRLF).
+* text=auto eol=lf
+
+# Never touched. A binary file with newline translation applied to it is
+# silently corrupt, so these are declared rather than left to git's heuristic.
+*.png    binary
+*.jpg    binary
+*.gif    binary
+*.ico    binary
+*.nupkg  binary
+*.ttf    binary
+*.woff   binary
+*.woff2  binary
+*.zip    binary
+*.gz     binary
+*.xz     binary
+*.wasm   binary
+*.dll    binary
+*.pdb    binary
+*.so     binary
+*.dylib  binary

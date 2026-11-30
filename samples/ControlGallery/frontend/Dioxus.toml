@@ -1,0 +1,7 @@
+# Settings for `dx` (the Dioxus build tool). Only the application's name and the page title of index.html (it fills
+# `{app_title}`; every page then sets its own title through codebrix_webplatform::browser::set_title).
+[application]
+name = "controlgallery"
+
+[web.app]
+title = "Control Gallery"

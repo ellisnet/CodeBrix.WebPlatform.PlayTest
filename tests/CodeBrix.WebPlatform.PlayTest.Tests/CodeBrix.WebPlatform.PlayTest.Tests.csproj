@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CodeBrix.WebPlatform.PlayTest\CodeBrix.WebPlatform.PlayTest.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The fixture application's backend, hosted inside this test process by the Hosting tests
+         (PlayTestApplication.LaunchAsync<Program>): the reference makes its project folder the content root (through
+         Microsoft.AspNetCore.Mvc.Testing's manifest). The alias keeps its root namespace (PlayTestSite) from hiding
+         this project's Support.PlayTestSite class; the Hosting tests name its types through extern alias. -->
+    <ProjectReference Include="..\CodeBrix.WebPlatform.PlayTest.Tests.Site\backend\PlayTestSite.Api\PlayTestSite.Api.csproj" Aliases="PlayTestSiteBackend" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="SilverAssertions.ApacheLicenseForever" Version="1.0.320.258" />
+  </ItemGroup>
+
+</Project>

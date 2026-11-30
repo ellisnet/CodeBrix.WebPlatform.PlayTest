@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="global.json" />
+    <File Path="MAINTAINER-README.txt" />
+    <File Path="nuget.config" />
+  </Folder>
+  <Folder Name="/Build/">
+    <Project Path="build/ControlGallery.BuildFrontend/ControlGallery.BuildFrontend.csproj" />
+  </Folder>
+  <Project Path="backend/ControlGallery.Api/ControlGallery.Api.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="tests/ControlGallery.PlayTests/ControlGallery.PlayTests.csproj" />
+    <Project Path="tests/ControlGallery.Playwright.Tests/ControlGallery.Playwright.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@source "./src/**/*.rs";
+
+/*
+  The Control Gallery's own rules (everything else is Tailwind classes in the Rust source). The site's
+  Content-Security-Policy allows stylesheets from the site only and no inline style attributes, so a rule a class
+  cannot express lives here.
+*/
+
+/* The actions page's moving button: slides right for one second, then stays where it stopped. */
+@keyframes gallery-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(240px); }
+}
+
+.gallery-slide {
+  animation: gallery-slide 1s ease-in-out forwards;
+}

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Control Gallery's tests, run with CodeBrix.WebPlatform.PlayTest: the same test files as
+    ControlGallery.Playwright.Tests (../Shared), compiled without the PLAYWRIGHT symbol, plus this project's own
+    fixture and helpers, plus the PlayTest-only files (PlayTestOnly/): what the library adds beyond the shared API.
+
+    The library is ALWAYS consumed as a package, never through a project reference. While it is unpublished, the
+    package sits in ../../temp-packages/ (MAINTAINER-README.txt, THE TEMPORARY FEED, has the steps after a library
+    change).
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>ControlGallery.Tests</RootNamespace>
+    <AssemblyName>ControlGallery.PlayTests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- The Microsoft.Testing.Platform runner, so that the PlayTest switches (browser, orientation, headed, ...) are
+         registered when the test program runs on its own as well as under dotnet test. -->
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <!-- The version of the CodeBrix.WebPlatform.PlayTest package in ../../temp-packages/ (set when it is packed). -->
+    <PlayTestPackageVersion>1.0.334.367</PlayTestPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tests shared with ControlGallery.Playwright.Tests. -->
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The backend under test, hosted inside the test process by PlayTestApplication.LaunchAsync<Program>(). -->
+    <ProjectReference Include="..\..\backend\ControlGallery.Api\ControlGallery.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The library under test. It brings Microsoft.AspNetCore.Mvc.Testing with it (the in-process hosting and the
+      backend's content root), so this project does not name that package itself.
+    -->
+    <PackageReference Include="CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever" Version="$(PlayTestPackageVersion)" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="SilverAssertions.ApacheLicenseForever" Version="1.0.320.258" />
+  </ItemGroup>
+
+</Project>

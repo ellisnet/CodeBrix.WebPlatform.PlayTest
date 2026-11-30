@@ -1,0 +1,79 @@
+<Project>
+  <!--
+    CodeBrix.WebPlatform.PlayTest build logic, imported automatically into every project that references the
+    package (directly or transitively).
+
+    1. The runner adapters are SOURCE files beside this one. They are compiled into the consuming TEST project
+       (never into the library), so they bind to that project's own Microsoft.Testing.Platform and xUnit
+       versions:
+         - CodeBrix.WebPlatform.PlayTest.TestingPlatform.cs  when the project is a Microsoft.Testing.Platform
+           application: the command-line switches (registered through a TestingPlatformBuilderHook).
+         - CodeBrix.WebPlatform.PlayTest.Xunit.cs and .XunitAttributes.cs  when it is also an xUnit v3 project:
+           [PlayTestFact], [PlayTestTheory], one case per browser, the missing-browser modes, the current-case
+           hand-off and the run lifecycle hooks.
+    2. The project preferences (MSBuild properties) become assembly metadata on the test assembly, read by the
+       library at run time. Invalid values fail the build.
+  -->
+  <PropertyGroup>
+    <_CodeBrixWebPlayTestRunnerSource>$(MSBuildThisFileDirectory)CodeBrix.WebPlatform.PlayTest.TestingPlatform.cs</_CodeBrixWebPlayTestRunnerSource>
+    <_CodeBrixWebPlayTestXunitSource>$(MSBuildThisFileDirectory)CodeBrix.WebPlatform.PlayTest.Xunit.cs</_CodeBrixWebPlayTestXunitSource>
+    <_CodeBrixWebPlayTestXunitAttributesSource>$(MSBuildThisFileDirectory)CodeBrix.WebPlatform.PlayTest.XunitAttributes.cs</_CodeBrixWebPlayTestXunitAttributesSource>
+  </PropertyGroup>
+
+  <!-- Evaluated after the runner imports, before their generated registration caches.
+       Only Microsoft.Testing.Platform consumers compile the adapters. -->
+  <Target Name="_CodeBrixWebPlayTestRegisterRunnerOptions"
+          BeforeTargets="_GenerateSelfRegisteredExtensionsFileInputCache;_GenerateTestingPlatformEntryPointFileInputCache;CoreCompile"
+          Condition="'$(IsTestingPlatformApplication)' == 'true'">
+    <ItemGroup>
+      <Compile Include="$(_CodeBrixWebPlayTestRunnerSource)" Link="PlayTest/CodeBrix.WebPlatform.PlayTest.TestingPlatform.cs" />
+      <TestingPlatformBuilderHook Include="3f6a2c1e-8b7d-4e59-a0c4-9d2e7b5f1a63">
+        <DisplayName>CodeBrix WebPlatform PlayTest</DisplayName>
+        <TypeFullName>CodeBrix.WebPlatform.PlayTest.TestingPlatform.TestingPlatformBuilderHook</TypeFullName>
+      </TestingPlatformBuilderHook>
+    </ItemGroup>
+    <PropertyGroup Condition="'$(XunitTestProject)' == 'true' and '$(XunitTestProjectAOT)' != 'true'">
+      <DefineConstants>$(DefineConstants);CODEBRIX_WEBPLATFORM_PLAYTEST_XUNIT</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(XunitTestProject)' == 'true' and '$(XunitTestProjectAOT)' != 'true'">
+      <Compile Include="$(_CodeBrixWebPlayTestXunitSource)" Link="PlayTest/CodeBrix.WebPlatform.PlayTest.Xunit.cs" />
+      <Compile Include="$(_CodeBrixWebPlayTestXunitAttributesSource)" Link="PlayTest/CodeBrix.WebPlatform.PlayTest.XunitAttributes.cs" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Project preferences, as assembly metadata of the test assembly. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="CodeBrixPlayTestRootNamespace" Value="$(RootNamespace)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CodeBrixPlayTestBrowser)' != ''">
+    <AssemblyMetadata Include="CodeBrixPlayTestBrowser" Value="$(CodeBrixPlayTestBrowser)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CodeBrixPlayTestMissingBrowser)' != ''">
+    <AssemblyMetadata Include="CodeBrixPlayTestMissingBrowser" Value="$(CodeBrixPlayTestMissingBrowser)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CodeBrixPlayTestPreferredOrientation)' != ''">
+    <AssemblyMetadata Include="CodeBrixPlayTestPreferredOrientation" Value="$(CodeBrixPlayTestPreferredOrientation)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CodeBrixPlayTestPreferredTheme)' != ''">
+    <AssemblyMetadata Include="CodeBrixPlayTestPreferredTheme" Value="$(CodeBrixPlayTestPreferredTheme)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CodeBrixPlayTestAudible)' != ''">
+    <AssemblyMetadata Include="CodeBrixPlayTestAudible" Value="$(CodeBrixPlayTestAudible)" />
+  </ItemGroup>
+
+  <!-- MSBuild string comparisons are case-insensitive, so any case of each value is accepted. -->
+  <Target Name="_CodeBrixWebPlayTestValidatePreferences" BeforeTargets="GenerateAssemblyInfo">
+    <Error Condition="'$(CodeBrixPlayTestBrowser)' != '' and '$(CodeBrixPlayTestBrowser)' != 'Chrome' and '$(CodeBrixPlayTestBrowser)' != 'Edge' and '$(CodeBrixPlayTestBrowser)' != 'Firefox'"
+           Text="CodeBrixPlayTestBrowser must be Chrome, Edge or Firefox; received '$(CodeBrixPlayTestBrowser)'." />
+    <Error Condition="'$(CodeBrixPlayTestMissingBrowser)' != '' and '$(CodeBrixPlayTestMissingBrowser)' != 'Fail' and '$(CodeBrixPlayTestMissingBrowser)' != 'Skip'"
+           Text="CodeBrixPlayTestMissingBrowser must be Fail or Skip; received '$(CodeBrixPlayTestMissingBrowser)'." />
+    <Error Condition="'$(CodeBrixPlayTestPreferredOrientation)' != '' and '$(CodeBrixPlayTestPreferredOrientation)' != 'Landscape' and '$(CodeBrixPlayTestPreferredOrientation)' != 'Portrait'"
+           Text="CodeBrixPlayTestPreferredOrientation must be Landscape or Portrait; received '$(CodeBrixPlayTestPreferredOrientation)'." />
+    <Error Condition="'$(CodeBrixPlayTestPreferredTheme)' != '' and '$(CodeBrixPlayTestPreferredTheme)' != 'Light' and '$(CodeBrixPlayTestPreferredTheme)' != 'Dark'"
+           Text="CodeBrixPlayTestPreferredTheme must be Light or Dark; received '$(CodeBrixPlayTestPreferredTheme)'." />
+    <Error Condition="'$(CodeBrixPlayTestAudible)' != '' and '$(CodeBrixPlayTestAudible)' != 'true' and '$(CodeBrixPlayTestAudible)' != 'false'"
+           Text="CodeBrixPlayTestAudible must be true or false; received '$(CodeBrixPlayTestAudible)'." />
+    <Error Condition="'$(GenerateAssemblyInfo)' == 'false' and ('$(CodeBrixPlayTestBrowser)' != '' or '$(CodeBrixPlayTestMissingBrowser)' != '' or '$(CodeBrixPlayTestPreferredOrientation)' != '' or '$(CodeBrixPlayTestPreferredTheme)' != '' or '$(CodeBrixPlayTestAudible)' != '')"
+           Text="The CodeBrixPlayTest* project preferences require GenerateAssemblyInfo, or explicit [assembly: AssemblyMetadata(...)] attributes instead of the MSBuild properties." />
+  </Target>
+</Project>
