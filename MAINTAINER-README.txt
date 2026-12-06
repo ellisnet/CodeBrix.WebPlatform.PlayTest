@@ -221,13 +221,8 @@ Root files:
                                          THIRD-PARTY-NOTICES.txt; its "Tests"
                                          folder holds the library's test project.
                                          The fixture application's projects
-                                         are NOT in it, on purpose: its build
-                                         program references a host-tools
-                                         package per platform, and the
-                                         repository's temporary feed holds only
-                                         the Linux x64 one, so a root build on
-                                         Windows or macOS would fail to restore;
-                                         its frontend is Rust, built by that
+                                         are NOT in it, on purpose: its
+                                         frontend is Rust, built by its build
                                          program, never by MSBuild. Build them
                                          by path (the fixture's README).
     global.json                          pins the .NET SDK feature band and
@@ -1854,9 +1849,9 @@ installed Chrome, Edge and Firefox. Still to be run on the owner's machines:
     switches, is unproved (Browsers/ChromiumArguments.cs says so).
   - Key handling on macOS (Meta for ControlOrMeta, the macOS editing
     commands on Chromium) is unit-tested, not run on a Mac.
-  - The fixture application and ControlGallery build only where the
-    temporary feeds have a host-tools package (Linux x64 only, until the
-    owner publishes: then every platform's package is on nuget.org).
+  - The fixture application and ControlGallery were built on Linux x64
+    only. Their CodeBrix.WebPlatform packages, the host-tools package of
+    every platform included, are on nuget.org.
   - Linux ARM64 (the Raspberry Pi 5): whether Google Chrome exists there,
     and the whole suite on it, are unchecked (Edge and Firefox there too).
 
@@ -1864,17 +1859,11 @@ installed Chrome, Edge and Firefox. Still to be run on the owner's machines:
 TEMPORARY THINGS TO REMOVE BEFORE PUBLISHING
 ============================================
 (The order of publishing is the owner's; these follow it.)
-  - Root nuget.config and temp-packages/: the UNPUBLISHED CodeBrix.WebPlatform
-    (Core, Backend, BackendMapper, FrontendBuilder, FrontendBuilder.LinuxX64)
-    and CodeBrix.WebPlatform.WebGpu (WebGpu, WebGpu.Graphics) packages the
-    fixture application builds on. Remove both once those are published and
-    the fixture's project files name the published versions
-    (tests/CodeBrix.WebPlatform.PlayTest.Tests.Site/MAINTAINER-README.txt).
-  - samples/ControlGallery/nuget.config and temp-packages/ (the same
-    WebPlatform and WebGpu packages plus this library's package): after this
-    package is published, set the sample's versions to the published ones,
-    delete both, remove THE TEMPORARY FEED from its MAINTAINER-README, and
-    run both of its test projects.
+  - samples/ControlGallery/nuget.config and temp-packages/ (this library's
+    package only): after this package is published, set
+    PlayTestPackageVersion to the published version, delete both (and the
+    nuget.config entry in ControlGallery.slnx), remove THE TEMPORARY FEED
+    from its MAINTAINER-README, and run both of its test projects.
   - The CodeBrix.Imaging workaround in Evidence/ImagingPngReader.cs (the
     catch of InvalidDataException; see PIXEL STATISTICS), once a
     CodeBrix.Imaging package with the fix is published and pinned in the

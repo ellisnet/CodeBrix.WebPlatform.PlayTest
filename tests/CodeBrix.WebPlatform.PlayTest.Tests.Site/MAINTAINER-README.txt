@@ -54,9 +54,6 @@ LAYOUT
                                         BUILD OUTPUT (each ignores itself)
   MAINTAINER-README.txt                 this file
 
-The repository's root nuget.config and temp-packages/ are TEMPORARY (see THE
-PACKAGES below).
-
 
 PREREQUISITES
 =============
@@ -108,30 +105,18 @@ so the frontend must have been built first. The backend's state is the
 singleton service PlayTestSite.Api.State.SiteState.
 
 
-THE PACKAGES (TEMPORARY FEED)
-=============================
-The backend and the build program use CodeBrix.WebPlatform 1.0.333.404 and
-CodeBrix.WebPlatform.WebGpu 1.0.333.1244, which are NOT on nuget.org yet. The
-repository root's nuget.config adds temp-packages/ beside nuget.org;
-temp-packages/ holds ONLY these (SHA256SUMS.txt beside them):
+THE PACKAGES
+============
+The backend and the build program use the CodeBrix.WebPlatform and
+CodeBrix.WebPlatform.WebGpu packages as published packages, from nuget.org
+only. There is no local package feed (no nuget.config, no folder of local
+.nupkg files). The versions are WebPlatformPackageVersion (in both project
+files, kept equal) and WebGpuPackageVersion (the build program's); set a
+version only once nuget.org serves it.
 
-  CodeBrix.WebPlatform.Core.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.Backend.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.BackendMapper.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.FrontendBuilder.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.FrontendBuilder.LinuxX64.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.WebGpu.ApacheLicenseForever 1.0.333.1244
-  CodeBrix.WebPlatform.WebGpu.Graphics.ApacheLicenseForever 1.0.333.1244
-
-Every other dependency comes from nuget.org. Only the Linux x64 host-tools
-package is in the feed: a build on another machine needs that machine's
-host-tools package (FrontendBuilder.<Platform>) at the same version.
-
-WHEN THE PACKAGES ARE PUBLISHED: set WebPlatformPackageVersion (both project
-files) and WebGpuPackageVersion (the build program) to the published versions,
-delete the root nuget.config and temp-packages/, clear the NuGet cache entries
-of the versions above, build the frontend again (MaterializeAsync brings
-frontend/Cargo.lock in step; commit it), and run the library's tests.
+WHEN THE VERSIONS MOVE: set them in both project files, build the frontend
+again (MaterializeAsync brings frontend/Cargo.lock in step; commit it), and
+run the library's tests.
 
 
 TEST USERS

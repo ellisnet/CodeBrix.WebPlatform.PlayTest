@@ -322,21 +322,10 @@ THE TEMPORARY FEED
 ==================
 nuget.config adds temp-packages/ beside nuget.org. It is a deliberate,
 time-limited allowance for this repository. temp-packages/ holds, with
-SHA256SUMS.txt beside them, the UNPUBLISHED packages the sample builds on:
-
-  CodeBrix.WebPlatform.Core.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.Backend.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.BackendMapper.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.FrontendBuilder.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.FrontendBuilder.LinuxX64.ApacheLicenseForever 1.0.333.404
-  CodeBrix.WebPlatform.WebGpu.ApacheLicenseForever 1.0.333.1244
-  CodeBrix.WebPlatform.WebGpu.Graphics.ApacheLicenseForever 1.0.333.1244
-
-and the CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever package (packed
-from this repository). Everything else
-comes from nuget.org. Only the Linux x64 host-tools package is in the feed: a
-build on another machine needs that machine's FrontendBuilder.<Platform>
-package at the same version.
+SHA256SUMS.txt beside it, ONLY the UNPUBLISHED
+CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever package (packed from this
+repository). Everything else, the CodeBrix.WebPlatform and
+CodeBrix.WebPlatform.WebGpu packages included, comes from nuget.org.
 
 After a library change, from the repository root:
   1. dotnet build src/CodeBrix.WebPlatform.PlayTest -c Release
@@ -353,12 +342,16 @@ After a library change, from the repository root:
      so a stale copy (a package packed again under the same version) is never
      used.
 
-WHEN THE PACKAGES ARE PUBLISHED: set WebPlatformPackageVersion (backend and
-build program) and WebGpuPackageVersion (build program) and
-PlayTestPackageVersion to the published versions; delete nuget.config and
-temp-packages/; clear the NuGet cache entries of the temporary versions; build
-the frontend again (MaterializeAsync brings frontend/Cargo.lock in step; commit
-it); run both test projects; remove this section.
+WHEN THE PLAYTEST PACKAGE IS PUBLISHED: set PlayTestPackageVersion to the
+published version; delete nuget.config (and its entry in ControlGallery.slnx)
+and temp-packages/; clear our package's NuGet cache entry; run both test
+projects; remove this section.
+
+The CodeBrix.WebPlatform and CodeBrix.WebPlatform.WebGpu versions
+(WebPlatformPackageVersion in the backend and the build program,
+WebGpuPackageVersion in the build program) are published versions from
+nuget.org; set a version only once nuget.org serves it, then build the frontend
+again (MaterializeAsync brings frontend/Cargo.lock in step; commit it).
 
 
 THE PAGES

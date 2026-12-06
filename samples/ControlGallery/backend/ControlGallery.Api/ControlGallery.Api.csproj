@@ -21,10 +21,10 @@
   <PropertyGroup>
     <!--
       ONE version for every CodeBrix.WebPlatform package, the same as in the build program's project file
-      (build/ControlGallery.BuildFrontend). FOR NOW an UNPUBLISHED version from the sample's temporary feed
-      (temp-packages/, see the sample's MAINTAINER-README.txt); it moves to the published version when that exists.
+      (build/ControlGallery.BuildFrontend): published, from nuget.org (see the sample's MAINTAINER-README.txt, THE
+      TEMPORARY FEED).
     -->
-    <WebPlatformPackageVersion>1.0.333.404</WebPlatformPackageVersion>
+    <WebPlatformPackageVersion>1.0.340.542</WebPlatformPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
