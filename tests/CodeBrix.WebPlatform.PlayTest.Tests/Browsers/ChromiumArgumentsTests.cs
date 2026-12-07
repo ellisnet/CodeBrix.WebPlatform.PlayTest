@@ -22,7 +22,35 @@ public class ChromiumArgumentsTests
         arguments.Should().NotContain("--disable-gpu");
         arguments.Should().Contain("--enable-features=CDPScreenshotNewSurface");
         arguments.Should().Contain("--allow-pre-commit-input");
+        // The simulated OS theme is fixed at launch, so 'prefers-color-scheme' does not follow the host's theme.
+        arguments.Should().Contain("--blink-settings=preferredColorScheme=1");
+        arguments.Should().NotContain("--edge-skip-compat-layer-relaunch");
         arguments.Last().Should().Be("about:blank");
+    }
+
+    [Fact]
+    public void Build_fixes_the_simulated_os_theme_to_dark_when_asked()
+    {
+        //Act
+        var arguments = ChromiumArguments.Build(new BrowserLaunchOptions { DarkColorScheme = true }, "/tmp/p");
+
+        //Assert
+        arguments.Should().Contain("--blink-settings=preferredColorScheme=0");
+        arguments.Count(a => a.StartsWith("--blink-settings=")).Should().Be(1);
+    }
+
+    [Fact]
+    public void Build_keeps_edge_from_relaunching_itself()
+    {
+        //Act
+        var edge = ChromiumArguments.Build(new BrowserLaunchOptions(), "/tmp/p", Browser.Edge);
+        var chrome = ChromiumArguments.Build(new BrowserLaunchOptions(), "/tmp/p", Browser.Chrome);
+
+        //Assert
+        // Without it Edge spawns a second msedge.exe and the process PlayTest started exits with code 0 at once,
+        // before any automation endpoint is open. Chrome has no such relaunch.
+        edge.Should().Contain("--edge-skip-compat-layer-relaunch");
+        chrome.Should().NotContain("--edge-skip-compat-layer-relaunch");
     }
 
     [Fact]

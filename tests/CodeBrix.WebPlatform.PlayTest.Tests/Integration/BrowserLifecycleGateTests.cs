@@ -141,7 +141,9 @@ public class BrowserLifecycleGateTests
             backend.Process.EmergencyTeardown("test of the exit hook");
 
             //Assert
-            backend.Process.GetLeftovers().Should().BeEmpty();
+            // The teardown's own steps say WHY something was left (which file was still held, which process
+            // could not be ended), so a failure here does not need a second run to be readable.
+            backend.Process.GetLeftovers().Should().BeEmpty(backend.Process.TeardownReport?.ToString());
             backend.IsConnected.Should().BeFalse();
         }
         finally
@@ -192,9 +194,11 @@ public class BrowserLifecycleGateTests
         process.GetLeftovers().Should().BeEmpty();
         process.RecordedProcesses.Where(ProcessTable.Current.IsRunning).Should().BeEmpty();
         Directory.Exists(process.Folder.FullPath).Should().BeFalse();
-        if (OperatingSystem.IsLinux())
+        if (ProcessTable.Current.CanFindRelatedProcesses)
         {
-            // The recorder saw the browser's helper processes, not only the main one.
+            // The recorder saw the browser's helper processes, not only the main one. True wherever the
+            // system's table can see descendants (Linux, Windows); the portable table (macOS) records only
+            // the root, so there the claim is not the launch layer's to make.
             process.RecordedProcesses.Count.Should().BeGreaterThan(1);
         }
         if (backend.Browser != Browser.Firefox && OperatingSystem.IsLinux())

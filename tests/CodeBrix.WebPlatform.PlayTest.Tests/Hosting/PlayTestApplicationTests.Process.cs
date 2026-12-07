@@ -45,8 +45,15 @@ public partial class PlayTestApplicationTests
         status.Should().Be(200);
         application.HostingMode.Should().Be(PlayTestHostingMode.SeparateProcess);
         application.EnvironmentName.Should().Be("Production");
-        // dotnet run and the backend it started as a child.
-        recorded.Count.Should().BeGreaterThan(1);
+        if (ProcessTable.Current.CanFindRelatedProcesses)
+        {
+            // dotnet run and the backend it started as a child. Guarded because the count depends on the
+            // operating system's table, not on the launch layer: Linux and Windows see descendants, the
+            // portable table (macOS) records only the root and kills the tree through its handle instead. The
+            // assertions around this one - nothing still running, no leftovers, the address closed - hold
+            // everywhere and are what the test is really about.
+            recorded.Count.Should().BeGreaterThan(1);
+        }
         recorded.Where(ProcessTable.Current.IsRunning).Should().BeEmpty();
         host.GetLeftovers().Should().BeEmpty();
         (await HttpProbe.IsListeningAsync(address)).Should().BeFalse();

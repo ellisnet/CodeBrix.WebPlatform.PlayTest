@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 namespace CodeBrix.WebPlatform.PlayTest.Internal;
 
@@ -42,17 +44,71 @@ internal readonly struct ProcessIdentity : IEquatable<ProcessIdentity>
 
 /// <summary>
 /// The small operating-system seam for process bookkeeping. Linux reads <c>/proc</c> (proved on the
-/// laptop, phase 1); every other system uses <see cref="PortableProcessTable"/>, which knows only the
-/// processes .NET can identify and relies on <see cref="Process.Kill(bool)"/> with
-/// <c>entireProcessTree: true</c> for the children.
+/// laptop, phase 1); Windows walks the parent links of a process snapshot
+/// (<see cref="WindowsProcessTable"/>); every other system (macOS) uses
+/// <see cref="PortableProcessTable"/>, which knows only the processes .NET can identify and relies on
+/// <see cref="Process.Kill(bool)"/> with <c>entireProcessTree: true</c> for the children.
 /// </summary>
 internal abstract class ProcessTable
 {
     /// <summary>The table for the current operating system.</summary>
-    public static ProcessTable Current { get; } = OperatingSystem.IsLinux() ? new LinuxProcessTable() : new PortableProcessTable();
+    public static ProcessTable Current { get; } = ForCurrentSystem();
+
+    /// <summary>The start time of a running process as UTC ticks, the token used off Linux.</summary>
+    /// <param name="pid">The process id.</param>
+    /// <returns>The token, or null when no such process runs.</returns>
+    protected static string ClrStartToken(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            if (process.HasExited)
+            {
+                return null;
+            }
+            return process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static ProcessTable ForCurrentSystem()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            return new LinuxProcessTable();
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsProcessTable();
+        }
+        return new PortableProcessTable();
+    }
 
     /// <summary>True when <see cref="FindRelated"/> can see descendants and command lines.</summary>
     public abstract bool CanFindRelatedProcesses { get; }
+
+    /// <summary>
+    /// True when teardown should ALSO ask .NET to end the tree through the root's own handle
+    /// (<see cref="Process.Kill(bool)"/> with <c>entireProcessTree: true</c>), besides killing the processes it
+    /// recorded. That reaches a child started since the last snapshot, which the recorded set cannot, but it
+    /// does not check start times: the table says whether the trade is the right one for its system.
+    /// </summary>
+    public abstract bool KillsTreeThroughRootHandle { get; }
 
     /// <summary>
     /// The start token of a running process, or null when no such process runs (a zombie counts as gone once none of
@@ -156,6 +212,13 @@ internal sealed class LinuxProcessTable : ProcessTable
 
     /// <inheritdoc/>
     public override bool CanFindRelatedProcesses => true;
+
+    /// <summary>
+    /// False: /proc gives every descendant AND the command lines, so the recorded set is complete, and every
+    /// kill then goes through an identity checked by id and start time (a process id Linux has reused for
+    /// somebody else is never killed). Nothing is left for a tree kill to add here.
+    /// </summary>
+    public override bool KillsTreeThroughRootHandle => false;
 
     /// <inheritdoc/>
     public override string GetStartToken(int pid)
@@ -389,51 +452,27 @@ internal sealed class LinuxProcessTable : ProcessTable
 }
 
 /// <summary>
-/// Every system other than Linux (Windows, macOS). Written from documentation; NOT yet run on those
-/// systems. It identifies a process by <see cref="Process.StartTime"/> and finds only the root, so
-/// teardown there depends on <see cref="Process.Kill(bool)"/> with <c>entireProcessTree: true</c>,
-/// which .NET implements by walking parent links while the root still runs.
-/// Seams for later, once tried on those systems:
-/// Windows - put the browser into a job object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE (no
-/// re-parenting problem, and the job ends every child even after the root died); command lines need
-/// WMI (Win32_Process) or NtQueryInformationProcess.
-/// macOS - children through <c>proc_listchildpids</c> / <c>sysctl(KERN_PROC)</c>, command lines
-/// through <c>sysctl(KERN_PROCARGS2)</c>; Chromium's crashpad handler is a child there too.
+/// The fallback for a system with no table of its own: macOS today (Linux has
+/// <see cref="LinuxProcessTable"/>, Windows <see cref="WindowsProcessTable"/>). Written from
+/// documentation; NOT yet run on macOS. It identifies a process by <see cref="Process.StartTime"/> and
+/// finds only the root, so teardown there depends on <see cref="Process.Kill(bool)"/> with
+/// <c>entireProcessTree: true</c>, which .NET implements by walking parent links while the root still
+/// runs. Because <see cref="CanFindRelatedProcesses"/> is false, the suite's assertions about helper
+/// processes stand down here instead of failing.
+/// The seam for later, once tried on macOS: children through <c>proc_listchildpids</c> /
+/// <c>sysctl(KERN_PROC)</c>, command lines through <c>sysctl(KERN_PROCARGS2)</c>; Chromium's crashpad
+/// handler is a child there too.
 /// </summary>
 internal sealed class PortableProcessTable : ProcessTable
 {
     /// <inheritdoc/>
     public override bool CanFindRelatedProcesses => false;
 
+    /// <summary>True: it is the only way this table reaches a child at all.</summary>
+    public override bool KillsTreeThroughRootHandle => true;
+
     /// <inheritdoc/>
-    public override string GetStartToken(int pid)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(pid);
-            if (process.HasExited)
-            {
-                return null;
-            }
-            return process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
-            return null;
-        }
-    }
+    public override string GetStartToken(int pid) => ClrStartToken(pid);
 
     /// <inheritdoc/>
     public override IReadOnlyList<ProcessIdentity> FindRelated(ProcessIdentity root, string commandLineFragment)
@@ -444,4 +483,216 @@ internal sealed class PortableProcessTable : ProcessTable
 
     /// <inheritdoc/>
     public override bool IsFileOpen(string path) => true;
+}
+
+/// <summary>
+/// Windows: one <c>CreateToolhelp32Snapshot</c> gives every running process with its parent id, and the
+/// launch's processes are the descendants of the one PlayTest started (Chromium's crashpad handler, GPU,
+/// network, storage and renderer processes are all children of the browser there - unlike Linux, where
+/// crashpad is re-parented at once and has to be found by its command line).
+/// <para>
+/// Why this exists: with the root-only <see cref="PortableProcessTable"/> the recorder never saw the
+/// helpers, so after a graceful protocol close - when the main process is already gone -
+/// <c>KillSurvivors</c> had nothing to wait for and the launch folder was deleted while the helpers
+/// still held files in it ("The process cannot access the file 'DIPS' because it is being used by
+/// another process"), which Windows refuses and Linux allows. Helpers also outlived the test process.
+/// </para>
+/// <para>
+/// A process id is reused by Windows, and a snapshot's parent id is kept even after the parent dies, so
+/// a child is accepted only when it started no earlier than the root: without that, a stranger that
+/// inherited the root's old id could be recorded, and recorded processes get killed.
+/// </para>
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal sealed class WindowsProcessTable : ProcessTable
+{
+    private const uint SnapProcess = 0x00000002;
+    private const int MaxPath = 260;
+
+    private static readonly IntPtr InvalidHandle = new IntPtr(-1);
+
+    /// <inheritdoc/>
+    public override bool CanFindRelatedProcesses => true;
+
+    /// <summary>
+    /// True, as it was before Windows had a table of its own: the snapshot is only ever a snapshot, and a
+    /// renderer or utility process started between two of them would otherwise keep its handles on the launch
+    /// folder - which Windows, unlike Linux, refuses to delete while anything in it is open. .NET takes its own
+    /// live snapshot for the tree kill, so it reaches exactly those children.
+    /// </summary>
+    public override bool KillsTreeThroughRootHandle => true;
+
+    /// <inheritdoc/>
+    public override string GetStartToken(int pid) => ClrStartToken(pid);
+
+    /// <summary>
+    /// The descendants of the root, root included, while the root still runs. The command-line fragment
+    /// is not used: reading another process's command line needs WMI or NtQueryInformationProcess, and
+    /// on Windows every helper is already in the tree. Once the root has exited this returns nothing -
+    /// the helpers recorded while it ran are what teardown then waits for.
+    /// </summary>
+    /// <param name="root">The process PlayTest started.</param>
+    /// <param name="commandLineFragment">Ignored on Windows (see above).</param>
+    /// <returns>The processes found.</returns>
+    public override IReadOnlyList<ProcessIdentity> FindRelated(ProcessIdentity root, string commandLineFragment)
+    {
+        var rootToken = GetStartToken(root.Pid);
+        if (rootToken == null || !string.Equals(rootToken, root.StartToken, StringComparison.Ordinal))
+        {
+            return Array.Empty<ProcessIdentity>();
+        }
+        long rootStart = long.TryParse(rootToken, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
+        var childrenByParent = SnapshotChildren();
+        var found = new List<ProcessIdentity> { root };
+        var seen = new HashSet<int> { root.Pid };
+        var queue = new Queue<int>();
+        queue.Enqueue(root.Pid);
+        while (queue.Count > 0)
+        {
+            if (!childrenByParent.TryGetValue(queue.Dequeue(), out var children))
+            {
+                continue;
+            }
+            foreach (var child in children)
+            {
+                if (!seen.Add(child))
+                {
+                    continue;
+                }
+                var token = GetStartToken(child);
+                if (token == null
+                    || !long.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+                    || start < rootStart)
+                {
+                    // Gone, or an older process that merely inherited a reused parent id: not ours.
+                    continue;
+                }
+                found.Add(new ProcessIdentity(child, token));
+                queue.Enqueue(child);
+            }
+        }
+        return found;
+    }
+
+    /// <summary>The process's image name, the most a snapshot gives without WMI; null when it has gone.</summary>
+    /// <param name="pid">The process id.</param>
+    /// <returns>The name, or null.</returns>
+    public override string DescribeCommandLine(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited ? null : process.ProcessName;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// True when another process holds the file. Windows answers this directly: a share-nothing open
+    /// fails while anybody else has the file open. Unknown stays "held", as the contract requires, so a
+    /// file is never deleted on a guess.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <returns>True when held or unknown.</returns>
+    public override bool IsFileOpen(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private static Dictionary<int, List<int>> SnapshotChildren()
+    {
+        var children = new Dictionary<int, List<int>>();
+        var snapshot = CreateToolhelp32Snapshot(SnapProcess, 0);
+        if (snapshot == InvalidHandle)
+        {
+            return children;
+        }
+        try
+        {
+            var entry = new ProcessEntry32 { Size = (uint)Marshal.SizeOf<ProcessEntry32>() };
+            if (!Process32FirstW(snapshot, ref entry))
+            {
+                return children;
+            }
+            do
+            {
+                int pid = (int)entry.ProcessId;
+                int parent = (int)entry.ParentProcessId;
+                if (pid == 0 || pid == parent)
+                {
+                    continue;
+                }
+                if (!children.TryGetValue(parent, out var list))
+                {
+                    list = new List<int>();
+                    children[parent] = list;
+                }
+                list.Add(pid);
+            }
+            while (Process32NextW(snapshot, ref entry));
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+        return children;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry32
+    {
+        public uint Size;
+        public uint Usage;
+        public uint ProcessId;
+        public IntPtr DefaultHeapId;
+        public uint ModuleId;
+        public uint Threads;
+        public uint ParentProcessId;
+        public int PriorityClassBase;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = MaxPath)]
+        public string ExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry32 entry);
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
 }

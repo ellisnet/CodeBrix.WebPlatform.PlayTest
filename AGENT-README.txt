@@ -248,6 +248,10 @@ Dark).
     (ColorScheme.Null returns it to its context's).
   - ColorScheme.NoPreference works on Chrome and Edge (pages then match the
     light scheme); on Firefox it fails with the Firefox message.
+  - The scheme a page sees NEVER follows the desktop's own theme: every
+    browser is launched with the simulated theme fixed to light (dark when
+    the application's theme is dark), so a test gives the same answer on a
+    light-themed and a dark-themed machine.
 
 
 PREFERENCES: SWITCHES, ENVIRONMENT VARIABLES, PROJECT PROPERTIES

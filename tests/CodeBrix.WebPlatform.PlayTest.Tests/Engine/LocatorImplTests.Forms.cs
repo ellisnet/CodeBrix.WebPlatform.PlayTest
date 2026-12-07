@@ -340,9 +340,18 @@ public partial class LocatorImplTests
         await Expect(page.GetByLabel("Volume")).ToHaveValueAsync("50");
     }
 
+    /// <summary>
+    /// The chords themselves are asserted on every browser. <paramref name="assertCommitOnBlur"/> says whether
+    /// the change event a text field fires WHEN IT LOSES FOCUS can be asserted here too: it is false for
+    /// Firefox, and <see cref="AllBrowsers.EachWithCommitOnBlur"/> carries the reason and what would have to
+    /// change to turn it true.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <param name="assertCommitOnBlur">Whether to assert the change event (false on Firefox, for now).</param>
+    /// <returns>The work.</returns>
     [Theory]
-    [MemberData(nameof(AllBrowsers.Each), MemberType = typeof(AllBrowsers))]
-    public async Task PressSequentiallyAsync_and_PressAsync_send_keys_with_their_chords(Browser browser)
+    [MemberData(nameof(AllBrowsers.EachWithCommitOnBlur), MemberType = typeof(AllBrowsers))]
+    public async Task PressSequentiallyAsync_and_PressAsync_send_keys_with_their_chords(Browser browser, bool assertCommitOnBlur)
     {
         //Arrange
         var (context, page) = await FormsAsync(browser);
@@ -365,7 +374,16 @@ public partial class LocatorImplTests
         await Expect(log).ToContainTextAsync("keyup: b (KeyB)");
         await Expect(log).ToContainTextAsync("input: ab");
         await Expect(log).ToContainTextAsync("keydown: Shift+ArrowLeft (ArrowLeft)");
-        await Expect(page.GetByTestId("forms-status")).ToHaveTextAsync("change: xyz");
+        await Expect(log).ToContainTextAsync("keydown: Tab (Tab)");
+        if (assertCommitOnBlur)
+        {
+            // Read from the LOG, never from the forms-status readout, which shows only the LAST event: WHEN a
+            // field commits its value differs between browsers. Chrome and Edge commit it as Tab moves the
+            // focus, so the change is last there; where a window deactivation commits it instead, Tab's keydown
+            // lands after it and the readout would show the keydown. Both orders are correct, and what is being
+            // asserted is that the change fired with the typed value. False on Firefox - see the parameter.
+            await Expect(log).ToContainTextAsync("change: xyz");
+        }
     }
 
     [Theory]

@@ -80,7 +80,12 @@ internal static class LeftoverSweeper
             {
                 singleton += "; " + FirefoxLockFiles.RemoveIfOrphaned(file, table);
             }
-            var error = LaunchFolder.DeleteDirectory(folder, 10);
+            // The same budget a launch's own teardown gets (10 s on Windows, 3 s elsewhere): this has just
+            // killed the launch's processes, and Windows releases a killed process's handles a moment AFTER it
+            // is reported gone, so 1 s was not enough under a parallel run ("sweep FAILED (The process cannot
+            // access the file 'Account Web Data' because it is being used by another process)"). It is spent
+            // only while the delete keeps failing.
+            var error = LaunchFolder.DeleteDirectory(folder, LaunchFolder.DefaultRemoveAttempts);
             report.Add((error == null ? "swept" : "sweep FAILED (" + error + ")") + " (owner " + marker.OwnerPid + " gone; " + killed + " process(es) killed; " + singleton + "): " + folder);
         }
         return report;

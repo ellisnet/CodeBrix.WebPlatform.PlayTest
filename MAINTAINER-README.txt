@@ -167,7 +167,9 @@ REPOSITORY LAYOUT
       Browsers/                                 discovery, launch, temporary
                                                 profiles, teardown, leftover
                                                 sweeping
-      Internal/                                 JSON options, the process table,
+      Internal/                                 JSON options, the process table
+                                                (one per system: Linux,
+                                                Windows, portable),
                                                 the protocol log, and
                                                 InjectedFunctions.cs: THE
                                                 catalogue of every piece of
@@ -668,10 +670,11 @@ under test and hand out pages for it. Three modes (PlayTestHostingMode):
   3. Attached - AttachAsync(url, options): a site already running; nothing is
      started or stopped, the address must answer.
 
-THE ONE P/INVOKE: ProcessHost.NativeMethods.kill (libc kill(pid, SIGTERM)) on
-Linux and macOS, so ASP.NET Core shuts down in order and the .NET runtime of
-the stopped program removes its own temporary files. .NET has no managed way
-to send SIGTERM to another process (Process.Kill sends SIGKILL).
+THE P/INVOKE FOR STOPPING A PROGRAM: ProcessHost.NativeMethods.kill (libc
+kill(pid, SIGTERM)) on Linux and macOS, so ASP.NET Core shuts down in order
+and the .NET runtime of the stopped program removes its own temporary files.
+.NET has no managed way to send SIGTERM to another process (Process.Kill
+sends SIGKILL).
 
 A ZOMBIE MAIN THREAD IS NOT A STOPPED PROCESS (phase 5): /proc/[pid]/stat
 shows the MAIN thread's state. A process whose main thread has ended while
@@ -682,6 +685,39 @@ same state while its threads are torn down). LinuxProcessTable therefore
 counts a 'Z' process as running while /proc/[pid]/task lists a thread that is
 not 'Z' or 'X' (tests: Internal/LinuxProcessTableTests, over a fabricated
 /proc). This replaced a wait for the address to close in ProcessHost.Stop.
+
+THE PROCESS TABLE, ONE PER SYSTEM (Internal/ProcessTable.cs)
+  Linux       LinuxProcessTable: /proc gives every descendant AND the command
+              lines, so the recorded set is complete and every kill goes
+              through an identity checked by id and start time. It does NOT
+              ask .NET to kill the tree (KillsTreeThroughRootHandle is false):
+              nothing is left for that to add, and a tree kill checks no
+              start times.
+  Windows     WindowsProcessTable: one CreateToolhelp32Snapshot gives every
+              process with its parent id, and the launch's processes are the
+              descendants of the one PlayTest started - on Windows the
+              crashpad handler, GPU, network, storage and renderer processes
+              are all children of the browser, unlike Linux, where crashpad
+              is re-parented at once and is found by its command line. A
+              child is accepted only when it started no earlier than the
+              root, because Windows reuses process ids and a snapshot keeps a
+              parent id after the parent dies - and a recorded process gets
+              killed. Command lines are not read (that needs WMI or
+              NtQueryInformationProcess); nothing needs them here. It DOES
+              also ask .NET to kill the tree, which reaches a child started
+              between two snapshots. Tests:
+              Internal/WindowsProcessTableTests (Windows only).
+  Everything
+  else        PortableProcessTable: macOS today. It finds only the root, so
+              CanFindRelatedProcesses is false and the suite's assertions
+              about helper processes stand down there instead of failing;
+              teardown relies on .NET's tree kill through the root's handle.
+  THE FOUR KERNEL32 CALLS (CreateToolhelp32Snapshot, Process32FirstW,
+  Process32NextW, CloseHandle) sit inside WindowsProcessTable, which is built
+  only when OperatingSystem.IsWindows(); P/Invoke binds lazily, so no other
+  system ever loads them. They are additional to THE P/INVOKE FOR STOPPING A
+  PROGRAM above, which is about stopping a hosted program, not about reading
+  processes.
 
 THE DEFAULT ENVIRONMENT IS PRODUCTION (PlayTestOptions.DefaultEnvironmentName)
 for the in-process and separate-program modes, unless EnvironmentName says
@@ -1718,6 +1754,34 @@ regression test against the fixture application):
     as before. Test: DownloadImplTests.CloseAsync_right_after_a_download_
     began_leaves_the_browser_working (failed on Edge every time without the
     fix). DECISION: kept; it is also tidier for every browser.
+  - Edge RELAUNCHES ITSELF on Windows (its compat layer; seen on the
+    installed Edge 158, and not on Chrome 158. Which earlier Edge first does
+    it was not established - only one Edge was on the machine): msedge.exe
+    starts, spawns a second msedge.exe
+    with the same command line plus --edge-skip-compat-layer-relaunch, and
+    the process PlayTest started exits with code 0 at once. The second
+    process is the real browser - it owns the profile and writes
+    DevToolsActivePort - so the launch layer, which watches the process it
+    started, saw it exit before any endpoint appeared and failed every Edge
+    launch ("exited with code 0 before it opened its automation endpoint";
+    275 of the suite's tests at once). FIXED: the flag is passed at launch,
+    so Edge does not relaunch and the process we started IS the browser.
+    Passed to Edge on every system (it is inert where there is no relaunch);
+    never to Chrome. Test: ChromiumArgumentsTests.Build_keeps_edge_from_
+    relaunching_itself.
+  - The SIMULATED OS THEME was not fixed for Chrome and Edge, only for
+    Firefox: a Chromium followed the HOST's theme, so prefers-color-scheme -
+    and with it ColorScheme.NoPreference, which resolves to light - answered
+    dark on a dark-themed desktop (PageImplTests.Context_colour_scheme_no_
+    preference_matches_light_on_chromium failed on Windows 11 in the dark
+    theme, and would fail the same way on a dark-themed Linux or Mac).
+    FIXED: --blink-settings=preferredColorScheme=1, or 0 when
+    DarkColorScheme is set, which is the same numbering Firefox's
+    layout.css.prefers-color-scheme.content-override uses. NOTE
+    --force-light-mode and --force-dark-mode do NOT do this: they colour the
+    browser's own UI and leave the media query on the host's theme (proved on
+    Chrome and Edge 158). A per-context ColorScheme still overrides it
+    through the protocol.
 Differences that stay (not fixed, by decision):
   - The waits above are this library's own; a test never needs to know them.
   - The reference was observed on Chrome WITHOUT a WebGPU adapter (its launch
@@ -1826,6 +1890,60 @@ and the test output hold it).
     "stylesheets applied" check needs a new catalogue function (the owner's
     decision); a longer settling time only narrows the window. Not changed
     in phase 11.
+  - WINDOWS, the first full run there: BrowserLifecycleGateTests left the
+    launch folder behind ("The process cannot access the file 'DIPS' /
+    'CrashpadMetrics-active.pma' / '000003.log' because it is being used by
+    another process") and PlayTestApplicationTests/the gate saw only the main
+    process recorded. Each passed alone and failed under the parallel run.
+    CAUSE: not a flake but the portable process table - it cannot see
+    descendants, so after a protocol close (main process already gone) the
+    teardown had nothing to wait for and deleted the folder while the
+    helpers still held files in it, which Windows refuses and Linux allows;
+    the helpers then outlived the test process. FIXED: WindowsProcessTable
+    (see THE LAUNCH LAYER), plus a 10 s delete budget on Windows for the
+    handles the kernel releases just AFTER a killed process is reported gone.
+  - WINDOWS, under the parallel run only: LocatorImplTests.PressSequentially
+    AsyncAndPressAsync_send_keys_with_their_chords on Firefox expected the
+    forms-status readout to be "change: xyz" and found "keydown: Tab (Tab)".
+    CAUSE (measured, not guessed, with a second page deliberately holding the
+    system focus): the readout shows only the LAST event, and WHEN a field
+    commits its value differs between browsers. Chrome and Edge commit it
+    when Tab moves the focus, so change is last there. On Firefox every page
+    is a window of its own, and a parallel test's window taking the focus
+    deactivates this one, which already blurs the field and fires
+    change: xyz - Tab's keydown then lands after it. Both orders are correct.
+    FIXED in the test: the change is read from forms-log, which holds every
+    event, instead of from the last-event readout, and the Tab keydown is
+    asserted too.
+    AND a second, separate cause in the same test, which is NOT fixed: a
+    field typed into while its window does NOT hold the system focus fires NO
+    change event at all, then or ever - Firefox never records the value to
+    commit. Every Firefox page is a window of its own, so any parallel test
+    opening a page takes the focus away at a moment this test cannot control.
+    BringToFrontAsync before the typing DOES make the change fire (measured
+    with a second page deliberately holding the focus: without it the log had
+    no "change: xyz", with it the change fired) but it only narrows the
+    window - the focus can still go DURING the typing, and the assertion
+    still failed in the full parallel run, so that call was taken out again
+    rather than leave this test stealing the focus from its neighbours for no
+    gain. STANDS DOWN FOR NOW: the test takes a second theory parameter,
+    assertCommitOnBlur, from AllBrowsers.EachWithCommitOnBlur - true for
+    Chrome and Edge, false for Firefox, with the reason on that member. The
+    chords themselves, and the key and input events, are still asserted on
+    all three browsers, and commit-on-interaction (a checkbox, a select) is
+    asserted on all three by the tests around it, so only commit-on-blur on
+    Firefox is uncovered. TO REVISIT if Firefox gains a way to hold the focus
+    for one context, or if the suite ever runs its Firefox tests one at a
+    time. NOTE two earlier attempts changed nothing and are not worth
+    repeating: blurring the field explicitly before the assertion, and asking
+    for the focus just before the Tab - by then the commit is already lost.
+  - WINDOWS: BrowserLifecycleGateTests.CloseAsync_cleans_up_after_the_
+    browser_is_killed_mid_session expected "exited unexpectedly" and got the
+    bare "the connection dropped". CAUSE: the socket drops before the exit is
+    reported, and BackendSupport.CloseReasonResolver waited only 500 ms for
+    the exit - not enough on a loaded machine. FIXED: it waits up to 5 s, and
+    returns as soon as the exit is seen, so nothing is slower in the normal
+    case.
 
 
 NOT YET PROVED: WINDOWS, MACOS, ARM64
@@ -1836,13 +1954,18 @@ installed Chrome, Edge and Firefox. Still to be run on the owner's machines:
     macOS (application bundles): Browsers/BrowserFinder.cs is written from
     the vendors' documentation. The probe program for it is
     ~/ClaudeHome/webplatform-playtest-2026-11-29/proof-discovery/BrowserFinder.
-  - Launch and teardown on Windows and macOS: the process-tree code there is
+  - Launch and teardown on macOS: the process-tree code there is
     PortableProcessTable (written from documentation); the temporary-profile
     and Chromium singleton clean-up; Firefox's update lock file is handled on
-    Linux only.
+    Linux only. WINDOWS IS NOW PROVED: the full suite passes on Windows 11
+    x64 with the installed Chrome, Edge 158 and Firefox, over
+    WindowsProcessTable (see THE LAUNCH LAYER and FLAKES SEEN). What Windows
+    still does differently and knowingly: no Chromium singleton folder (it
+    uses a named object, not the symbolic links Linux makes, so those three
+    ChromiumSingletonTests skip there) and no Firefox update lock file.
   - The separate-program mode: on Windows the program is killed at once (no
-    stop request for a console program); on macOS SIGTERM goes through the
-    one P/Invoke (libc kill) - both unproved.
+    stop request for a console program) - proved; on macOS SIGTERM goes
+    through the one P/Invoke (libc kill) - unproved.
   - WebGPU Available: the launch adds the Linux recipe (--enable-features=
     Vulkan --enable-gpu) on every platform; whether that gives a real
     adapter on Windows (Direct3D) and macOS (Metal), or needs other

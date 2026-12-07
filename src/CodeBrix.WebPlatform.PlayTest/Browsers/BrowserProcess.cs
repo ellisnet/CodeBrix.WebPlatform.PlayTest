@@ -140,6 +140,13 @@ internal sealed class BrowserProcess : IAsyncDisposable
     /// <summary>True once the main process has exited.</summary>
     public bool HasExited => exited.Task.IsCompleted;
 
+    /// <summary>
+    /// True when the operating system says the main process is gone, whether or not .NET has raised its exit
+    /// event yet. The event arrives on the thread pool, and a saturated pool - the whole suite running in
+    /// parallel - delays it, so a caller that must know NOW asks the system instead of waiting for the event.
+    /// </summary>
+    public bool MainProcessGone => HasExited || (MainProcess.Pid != 0 && !table.IsRunning(MainProcess));
+
     /// <summary>Completes with the exit code when the main process exits.</summary>
     public Task<int> Exited => exited.Task;
 
@@ -342,7 +349,7 @@ internal sealed class BrowserProcess : IAsyncDisposable
         }
         else
         {
-            arguments = ChromiumArguments.Build(Options, Folder.ProfileDirectory);
+            arguments = ChromiumArguments.Build(Options, Folder.ProfileDirectory, Browser);
         }
         Arguments = arguments;
 
@@ -725,9 +732,10 @@ internal sealed class BrowserProcess : IAsyncDisposable
                 steps.Add("could not end: " + string.Join(", ", survivors.Select(s => s.Pid)));
                 break;
             }
-            if (!table.CanFindRelatedProcesses && table.IsRunning(MainProcess))
+            if (table.KillsTreeThroughRootHandle && table.IsRunning(MainProcess))
             {
-                // Portable path (Windows, macOS): .NET walks the tree from our own process handle.
+                // Windows and macOS: .NET walks the tree from our own process handle, which also reaches a
+                // child started since the last snapshot. Linux says no to this and kills its recorded set only.
                 try
                 {
                     process.Kill(entireProcessTree: true);

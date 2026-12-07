@@ -59,10 +59,21 @@ internal static class ChromiumArguments
     /// <summary>Builds the argument list (the last argument is the start page, about:blank).</summary>
     /// <param name="options">The launch options.</param>
     /// <param name="profileDirectory">The fresh temporary profile (<c>--user-data-dir</c>).</param>
+    /// <param name="browser">Which Chromium this is: Edge needs one flag of its own (see below).</param>
     /// <returns>The arguments, in order.</returns>
-    public static List<string> Build(BrowserLaunchOptions options, string profileDirectory)
+    public static List<string> Build(BrowserLaunchOptions options, string profileDirectory, Browser browser = Browser.Chrome)
     {
         var arguments = new List<string> { "--user-data-dir=" + profileDirectory };
+        if (browser == Browser.Edge)
+        {
+            // Edge's COMPAT LAYER RELAUNCH (seen from Edge 158): msedge.exe starts, spawns a second msedge.exe with
+            // the same command line plus this flag, and the first process exits with code 0 right away. The second
+            // process is the real browser - it owns the profile and writes DevToolsActivePort - but the launch layer
+            // watches the process it started, sees it exit before the endpoint file appears, and fails the launch
+            // ("exited with code 0 before it opened its automation endpoint"). Passing the flag ourselves means Edge
+            // does not relaunch: the process we started IS the browser. Chrome never relaunches, so it is Edge-only.
+            arguments.Add("--edge-skip-compat-layer-relaunch");
+        }
         if (options.Headless)
         {
             arguments.Add("--headless=new");
@@ -96,6 +107,16 @@ internal static class ChromiumArguments
                 arguments.Add("--disable-gpu");
                 break;
         }
+        // THE SIMULATED OS THEME, fixed at launch exactly as the Firefox profile fixes it
+        // (layout.css.prefers-color-scheme.content-override, same numbering: 0 dark, 1 light). Without it a
+        // Chromium follows the HOST's theme, so 'prefers-color-scheme' - and therefore ColorScheme.NoPreference,
+        // which resolves to light since the CSS value "no-preference" was dropped - answered dark on a
+        // dark-themed desktop and light on a light-themed one. '--force-light-mode' and '--force-dark-mode' do
+        // NOT do this: they colour the browser's own UI and leave the media query on the host's theme (proved on
+        // Windows 11 in the dark theme, Chrome and Edge 158). A per-context ColorScheme still overrides this
+        // through the protocol; this is only what the browser starts with.
+        // Must appear ONCE: a second '--blink-settings=' replaces the first.
+        arguments.Add("--blink-settings=preferredColorScheme=" + (options.DarkColorScheme ? "0" : "1"));
         // Each of these must appear ONCE: a second '--disable-features=' replaces the first.
         if (disable.Count > 0)
         {

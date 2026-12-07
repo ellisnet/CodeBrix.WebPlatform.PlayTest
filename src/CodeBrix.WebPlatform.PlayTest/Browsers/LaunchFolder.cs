@@ -31,6 +31,23 @@ internal sealed class LaunchFolder
     /// <summary>The default parent folder: <c>&lt;system temp&gt;/codebrix-playtest</c>.</summary>
     public static string DefaultRoot => Path.Combine(Path.GetTempPath(), RootFolderName);
 
+    /// <summary>
+    /// How many 100 ms tries <see cref="Remove(int)"/> gets when the caller names no number: 10 s on Windows,
+    /// 3 s elsewhere.
+    /// <para>
+    /// Windows refuses to delete a directory while anything inside it is open, and the kernel releases a killed
+    /// process's handles a moment AFTER the process is reported gone. Under a parallel suite run that moment
+    /// outlasted 3 s: the teardown had confirmed every recorded process ended and the profile's LevelDB
+    /// '000003.log' was still held, so the launch folder was left behind. Linux and macOS unlink a file whatever
+    /// has it open, so there the tries are only insurance against a slow disk and the short budget stays.
+    /// </para>
+    /// <para>
+    /// The budget is only ever spent when the delete keeps failing - it returns on the first success - so a
+    /// healthy teardown costs one try on every system.
+    /// </para>
+    /// </summary>
+    public static int DefaultRemoveAttempts { get; } = OperatingSystem.IsWindows() ? 100 : 30;
+
     /// <summary>The launch folder.</summary>
     public string FullPath { get; }
 
@@ -86,15 +103,15 @@ internal sealed class LaunchFolder
     }
 
     /// <summary>Deletes the folder, retrying while the browser still releases files.</summary>
-    /// <param name="attempts">How many tries, 100 ms apart.</param>
+    /// <param name="attempts">How many tries, 100 ms apart; 0 or less for <see cref="DefaultRemoveAttempts"/>.</param>
     /// <returns>Null when removed; otherwise the last error.</returns>
-    public string Remove(int attempts = 30)
+    public string Remove(int attempts = 0)
     {
         lock (gate)
         {
             removed = true;
         }
-        var error = DeleteDirectory(FullPath, attempts);
+        var error = DeleteDirectory(FullPath, attempts > 0 ? attempts : DefaultRemoveAttempts);
         if (error == null)
         {
             RemoveRootIfEmpty(Path.GetDirectoryName(FullPath));

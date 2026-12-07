@@ -56,11 +56,22 @@ internal static class BackendSupport
     /// <param name="process">The launched browser.</param>
     /// <param name="exitCode">Its exit code.</param>
     /// <returns>"Chrome 158.0.8127.88 (process 1234) exited unexpectedly with exit code 137 ..."</returns>
-    public static string CrashReason(BrowserProcess process, int exitCode)
+    public static string CrashReason(BrowserProcess process, int exitCode) => CrashReason(process, exitCode, true);
+
+    /// <summary>The same, for the case where the exit code is not known yet.</summary>
+    /// <param name="process">The launched browser.</param>
+    /// <param name="exitCode">Its exit code, used only when <paramref name="codeKnown"/> is true.</param>
+    /// <param name="codeKnown">False to leave the code out.</param>
+    /// <returns>The reason.</returns>
+    public static string CrashReason(BrowserProcess process, int exitCode, bool codeKnown)
     {
         var text = new StringBuilder();
         text.Append(process.Label).Append(" (process ").Append(process.MainProcess.Pid.ToString(CultureInfo.InvariantCulture))
-            .Append(") exited unexpectedly with exit code ").Append(exitCode.ToString(CultureInfo.InvariantCulture));
+            .Append(") exited unexpectedly");
+        if (codeKnown)
+        {
+            text.Append(" with exit code ").Append(exitCode.ToString(CultureInfo.InvariantCulture));
+        }
         var tail = process.GetErrorOutputTail(5);
         if (tail.Count > 0)
         {
@@ -82,10 +93,21 @@ internal static class BackendSupport
             {
                 return raw;
             }
-            // The socket usually drops a moment before the exit is reported.
+            // The socket drops a moment before the exit is reported, so a bare "the connection dropped" would
+            // hide the real cause - a browser that died.
+            // THIS RUNS ON THE CONNECTION'S RECEIVE LOOP, and the calls still pending are not failed until it
+            // returns, so it must not block for long: a long wait here turns "the call failed with the wrong
+            // message" into "the call did not fail at all", which is worse. So the short wait for .NET's exit
+            // event stays, and when that event has not arrived - it comes through the thread pool, which the
+            // whole suite running in parallel can keep busy - the SYSTEM is asked instead, which answers at
+            // once. The exit code is only in the event, so a reason built without it leaves it out.
             if (process.Exited.Wait(TimeSpan.FromMilliseconds(500)) && !process.IsTearingDown)
             {
                 return CrashReason(process, process.Exited.Result);
+            }
+            if (process.MainProcessGone && !process.IsTearingDown)
+            {
+                return CrashReason(process, 0, false);
             }
             return raw;
         };
