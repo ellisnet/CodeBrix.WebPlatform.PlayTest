@@ -5,9 +5,8 @@
     ControlGallery.Playwright.Tests (../Shared), compiled without the PLAYWRIGHT symbol, plus this project's own
     fixture and helpers, plus the PlayTest-only files (PlayTestOnly/): what the library adds beyond the shared API.
 
-    The library is ALWAYS consumed as a package, never through a project reference. While it is unpublished, the
-    package sits in ../../temp-packages/ (MAINTAINER-README.txt, THE TEMPORARY FEED, has the steps after a library
-    change).
+    The library is ALWAYS consumed as a package, never through a project reference: the published package, from
+    nuget.org (MAINTAINER-README.txt, THE PACKAGES).
   -->
 
   <PropertyGroup>
@@ -20,8 +19,8 @@
     <!-- The Microsoft.Testing.Platform runner, so that the PlayTest switches (browser, orientation, headed, ...) are
          registered when the test program runs on its own as well as under dotnet test. -->
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
-    <!-- The version of the CodeBrix.WebPlatform.PlayTest package in ../../temp-packages/ (set when it is packed). -->
-    <PlayTestPackageVersion>1.0.334.367</PlayTestPackageVersion>
+    <!-- The version of the CodeBrix.WebPlatform.PlayTest package: published, from nuget.org. -->
+    <PlayTestPackageVersion>1.0.341.6</PlayTestPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>

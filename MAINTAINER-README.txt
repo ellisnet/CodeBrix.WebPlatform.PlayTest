@@ -195,15 +195,17 @@ REPOSITORY LAYOUT
                                                 application, the same shared
                                                 tests run with the reference
                                                 library and with this one (its
-                                                own MAINTAINER-README.txt, its
-                                                own solution and temporary
-                                                feed; it consumes this library
-                                                as a PACKAGE only; never built
-                                                from the root). After a library
-                                                change: repack, run its PlayTests
-                                                on Chrome, Edge and Firefox (its
-                                                MAINTAINER-README, THE TEMPORARY
-                                                FEED and THE PLAYTESTS PROJECT)
+                                                own MAINTAINER-README.txt and
+                                                own solution; it consumes this
+                                                library as a PACKAGE only, the
+                                                published one, from nuget.org;
+                                                never built from the root).
+                                                After a library release: set
+                                                its PlayTestPackageVersion, run
+                                                its PlayTests on Chrome, Edge
+                                                and Firefox (its
+                                                MAINTAINER-README, THE PACKAGES
+                                                and THE PLAYTESTS PROJECT)
 
 Source is grouped into sub-folders that map to sub-namespaces as it arrives
 (Contracts/, Engine/, Browsers/, Protocols/Chromium/, Protocols/BiDi/,
@@ -276,9 +278,9 @@ never repeated runs to "make sure"):
         (Engine/HeadedLaunchTests, opt-in: it opens a window)
   plus, after a change to Runner/ or buildTransitive/, the consumer gate
   (RUNNER INTEGRATION), and after any library change that reaches the
-  package, the ControlGallery PlayTests on Chrome against the repacked
-  package (samples/ControlGallery/MAINTAINER-README.txt, THE TEMPORARY
-  FEED).
+  package, the consumer gate below against the repacked package, and,
+  once that release is on nuget.org, the ControlGallery PlayTests on Chrome
+  against it (samples/ControlGallery/MAINTAINER-README.txt, THE PACKAGES).
 
 THE BROWSER TESTS AND THE FIXTURE APPLICATION
   Most of the suite drives the INSTALLED Chrome, Edge and Firefox (each
@@ -1944,6 +1946,18 @@ and the test output hold it).
     the exit - not enough on a loaded machine. FIXED: it waits up to 5 s, and
     returns as soon as the exit is seen, so nothing is slower in the normal
     case.
+  - Firefox PageImplTests.ScreenshotAsync_with_Stable_waits_until_the_area_
+    has_settled failed ONCE in a full pass on Linux (2026-12-06, after the
+    family's package versions were moved to the published ones; nothing in
+    this repository's library or tests had changed): "Expected later to be
+    equal to" the Stable capture (a 647-byte PNG) "but" a 704-byte PNG of
+    the same size - the plain capture taken right after the Stable one
+    showed a different picture of the slider's track. It passed alone
+    straight afterwards (all three browsers) and in the next full pass.
+    OPEN, UNEXPLAINED: either the Stable wait ended before the slide had
+    finished on a loaded machine, or (as with the caret test) another
+    parallel test's Firefox window took the focus between the two captures
+    and changed the slider's look.
 
 
 NOT YET PROVED: WINDOWS, MACOS, ARM64
@@ -1979,14 +1993,9 @@ installed Chrome, Edge and Firefox. Still to be run on the owner's machines:
     and the whole suite on it, are unchecked (Edge and Firefox there too).
 
 
-TEMPORARY THINGS TO REMOVE BEFORE PUBLISHING
-============================================
+TEMPORARY THINGS TO REMOVE
+==========================
 (The order of publishing is the owner's; these follow it.)
-  - samples/ControlGallery/nuget.config and temp-packages/ (this library's
-    package only): after this package is published, set
-    PlayTestPackageVersion to the published version, delete both (and the
-    nuget.config entry in ControlGallery.slnx), remove THE TEMPORARY FEED
-    from its MAINTAINER-README, and run both of its test projects.
   - The CodeBrix.Imaging workaround in Evidence/ImagingPngReader.cs (the
     catch of InvalidDataException; see PIXEL STATISTICS), once a
     CodeBrix.Imaging package with the fix is published and pinned in the
@@ -2008,7 +2017,7 @@ WHAT WAITS ON THE OWNER
   - The decisions taken in his absence, recorded in the plan and in the
     DIFFERENCES FROM THE REFERENCE BEHAVIOUR sections.
   - The Windows and macOS runs (NOT YET PROVED above).
-  - Publishing (TEMPORARY THINGS TO REMOVE BEFORE PUBLISHING).
+  - The remaining TEMPORARY THINGS TO REMOVE.
   - Open technical choices: the stylesheet settle time (PageImpl.
     StylesheetSettleTime, 100 ms) is a heuristic - an exact "stylesheet
     applied" check would need a new injected function (its regression test

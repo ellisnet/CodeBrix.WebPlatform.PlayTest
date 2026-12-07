@@ -22,7 +22,7 @@
     <!--
       ONE version for every CodeBrix.WebPlatform package, the same as in the build program's project file
       (build/ControlGallery.BuildFrontend): published, from nuget.org (see the sample's MAINTAINER-README.txt, THE
-      TEMPORARY FEED).
+      PACKAGES).
     -->
     <WebPlatformPackageVersion>1.0.340.542</WebPlatformPackageVersion>
   </PropertyGroup>

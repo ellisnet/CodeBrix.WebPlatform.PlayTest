@@ -86,7 +86,6 @@ LAYOUT
                                 both test projects)
   global.json                   a copy of the repository's (SDK and the
                                 Microsoft.Testing.Platform runner)
-  nuget.config, temp-packages/  TEMPORARY (see THE TEMPORARY FEED)
   backend/ControlGallery.Api/   the backend (public partial class Program)
     Controllers/ Contracts/ Hubs/ State/
     GalleryPicture.cs           the gallery's picture as SVG text
@@ -121,8 +120,8 @@ is missing.
 
 BUILD AND RUN THE APPLICATION
 =============================
-All commands from samples/ControlGallery/ (so that its global.json and
-nuget.config apply). Never build the sample from the repository root.
+All commands from samples/ControlGallery/ (so that its global.json applies).
+Never build the sample from the repository root.
 
   dotnet run --project build/ControlGallery.BuildFrontend -- check
   dotnet run --project build/ControlGallery.BuildFrontend -- build
@@ -258,7 +257,7 @@ THE PLAYTESTS PROJECT
 =====================
 tests/ControlGallery.PlayTests references CodeBrix.WebPlatform.PlayTest as a
 PACKAGE (never a project reference; the version is PlayTestPackageVersion in
-its project file, the package is in temp-packages/ until it is published), the
+its project file; the package is published, from nuget.org), the
 backend project (hosted inside the test process), xUnit v3 and
 SilverAssertions. UseMicrosoftTestingPlatformRunner is on, so the PlayTest
 switches work when the test program runs on its own.
@@ -312,46 +311,25 @@ RESULTS (laptop, 2026-11-29; Chrome 158, Edge 158, Firefox 161):
     repository's MAINTAINER-README.txt (DIFFERENCES FROM THE REFERENCE
     BEHAVIOUR, phase 10).
 
-AFTER A LIBRARY CHANGE: see THE TEMPORARY FEED (pack, replace the package, set
-the version, clear our package's NuGet cache entry), then run the PlayTests
-project on Chrome, and with --browser edge and --browser firefox. The
-Playwright project needs running again only when a SHARED file changes.
+AFTER A NEW PLAYTEST RELEASE: once nuget.org serves it, set
+PlayTestPackageVersion in
+tests/ControlGallery.PlayTests/ControlGallery.PlayTests.csproj to it, then run
+the PlayTests project on Chrome, and with --browser edge and --browser
+firefox. The Playwright project needs running again only when a SHARED file
+changes.
 
 
-THE TEMPORARY FEED
-==================
-nuget.config adds temp-packages/ beside nuget.org. It is a deliberate,
-time-limited allowance for this repository. temp-packages/ holds, with
-SHA256SUMS.txt beside it, ONLY the UNPUBLISHED
-CodeBrix.WebPlatform.PlayTest.ApacheLicenseForever package (packed from this
-repository). Everything else, the CodeBrix.WebPlatform and
-CodeBrix.WebPlatform.WebGpu packages included, comes from nuget.org.
-
-After a library change, from the repository root:
-  1. dotnet build src/CodeBrix.WebPlatform.PlayTest -c Release
-     (GeneratePackageOnBuild writes a fresh date-stamped .nupkg into
-     src/CodeBrix.WebPlatform.PlayTest/bin/Release/; delete older ones there
-     first; `dotnet pack -o` fails with NU5026)
-  2. Replace the PlayTest package in samples/ControlGallery/temp-packages/
-     with it (remove the old one) and update SHA256SUMS.txt there
-     (sha256sum *.nupkg > SHA256SUMS.txt).
-  3. Set PlayTestPackageVersion in
-     tests/ControlGallery.PlayTests/ControlGallery.PlayTests.csproj.
-  4. Delete our package's NuGet cache entry,
-     ~/.nuget/packages/codebrix.webplatform.playtest.apachelicenseforever,
-     so a stale copy (a package packed again under the same version) is never
-     used.
-
-WHEN THE PLAYTEST PACKAGE IS PUBLISHED: set PlayTestPackageVersion to the
-published version; delete nuget.config (and its entry in ControlGallery.slnx)
-and temp-packages/; clear our package's NuGet cache entry; run both test
-projects; remove this section.
-
-The CodeBrix.WebPlatform and CodeBrix.WebPlatform.WebGpu versions
+THE PACKAGES
+============
+Every package the sample uses is a published package, from nuget.org only:
+there is no local package feed (no nuget.config, no folder of local .nupkg
+files). That covers the CodeBrix.WebPlatform.PlayTest package
+(PlayTestPackageVersion in the PlayTests project) as well as the
+CodeBrix.WebPlatform and CodeBrix.WebPlatform.WebGpu packages
 (WebPlatformPackageVersion in the backend and the build program,
-WebGpuPackageVersion in the build program) are published versions from
-nuget.org; set a version only once nuget.org serves it, then build the frontend
-again (MaterializeAsync brings frontend/Cargo.lock in step; commit it).
+WebGpuPackageVersion in the build program). Set a version only once nuget.org
+serves it, then build the frontend again (MaterializeAsync brings
+frontend/Cargo.lock in step; commit it).
 
 
 THE PAGES
