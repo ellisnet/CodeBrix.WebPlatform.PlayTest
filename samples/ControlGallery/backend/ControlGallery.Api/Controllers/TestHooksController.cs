@@ -11,6 +11,11 @@ namespace ControlGallery.Api.Controllers;
 /// it between tests. Not part of the generated frontend code ([WireIgnore]): the pages never call it. The POST needs
 /// the request marker like every state-changing request: <c>X-Requested-With: ControlGallery</c>.
 /// </summary>
+/// <remarks>
+/// These hooks are open to anyone in every environment ([AllowAnonymous], no environment check) because this sample
+/// is a test target and its state is test data only. A real application must gate such endpoints: map them only in
+/// a test environment, or put them behind authorization, so that nobody can read or clear its real data.
+/// </remarks>
 [ApiController]
 [AllowAnonymous]
 [WireIgnore]

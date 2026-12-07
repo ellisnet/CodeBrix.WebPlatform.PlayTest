@@ -18,6 +18,17 @@ AGENT-README FILES (consumer documentation, one per NuGet package)
       network, evidence), and the xUnit v3 runner support with one result
       row per browser.
 
+BLUEPRINTS (how-to recipes drawn from the sample applications)
+--------------------------------------------------------------
+  BLUEPRINTS-Index.md
+      Where to start: what the blueprints are, the conventions their code
+      blocks follow, the list of blueprint files and every recipe by title.
+  BLUEPRINTS-<Topic>.md
+      One file per topic; each recipe says when you want it, gives the
+      code and names the sample file it came from. The index lists them.
+  BLUEPRINTS-NotYetCovered.md
+      The topics no sample application demonstrates yet.
+
 MAINTAINER AND EXTRAS
 ---------------------
   MAINTAINER-README.txt

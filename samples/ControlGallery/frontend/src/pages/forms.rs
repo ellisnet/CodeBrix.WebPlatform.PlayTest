@@ -10,7 +10,9 @@ use crate::generated::models::FormSubmission;
 use crate::ui::{note, Log, Page, Section, StatusLog, BUTTON, INPUT, READOUT};
 use crate::web;
 
-/// The full name's message when it is left empty.
+/// The full name's message when it is left empty. The page checks the field itself before posting; the backend's own
+/// check sends the same text (`FormsController.FullNameRequired` in the backend's Controllers/FormsController.cs), and
+/// the two are kept equal by hand, as is the text the shared FormTests expect.
 const FULL_NAME_REQUIRED: &str = "Enter your full name.";
 
 /// The forms page.

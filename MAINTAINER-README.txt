@@ -223,12 +223,13 @@ Root files:
                                          MAINTAINER-README.txt,
                                          README-INDEX.txt, README.md and
                                          THIRD-PARTY-NOTICES.txt; its "Tests"
-                                         folder holds the library's test project.
-                                         The fixture application's projects
-                                         are NOT in it, on purpose: its
-                                         frontend is Rust, built by its build
-                                         program, never by MSBuild. Build them
-                                         by path (the fixture's README).
+                                         folder holds the library's test project
+                                         and the fixture application's backend
+                                         and build program (PlayTestSite.Api,
+                                         PlayTestSite.BuildFrontend). The
+                                         fixture's frontend is Rust, built by
+                                         its build program, never by MSBuild
+                                         (the fixture's README).
     global.json                          pins the .NET SDK feature band and
                                          selects the Microsoft.Testing.Platform
                                          test runner (the owner's file).
@@ -274,8 +275,9 @@ never repeated runs to "make sure"):
     dotnet build --no-incremental -c Release CodeBrix.WebPlatform.PlayTest.slnx   0 warnings
     dotnet tests/CodeBrix.WebPlatform.PlayTest.Tests/bin/Debug/net10.0/CodeBrix.WebPlatform.PlayTest.Tests.dll
         the full suite on Chrome, Edge and Firefox (the browser tests are
-        theories over the three); one test is skipped on purpose
-        (Engine/HeadedLaunchTests, opt-in: it opens a window)
+        theories over the three); the skips are on purpose
+        (Engine/HeadedLaunchTests, opt-in: it opens a window; the tests
+        written for another operating system)
   plus, after a change to Runner/ or buildTransitive/, the consumer gate
   (RUNNER INTEGRATION), and after any library change that reaches the
   package, the consumer gate below against the repacked package, and,
@@ -480,9 +482,9 @@ the same file name except for the renamed types below):
   6. Keep type names, member names, parameter names, parameter order,
      default values, generic signatures, partial-ness, the option classes'
      copy constructors, and enum member names and ORDER exactly as upstream.
-  7. Remove members outside the version 1 scope (plan section 5.6), and
-     every member marked [Obsolete] upstream. Remove a member that uses a
-     type we do not have (frames, element or JavaScript handles, workers,
+  7. Remove members outside the version 1 scope (the scope list, scope.py),
+     and every member marked [Obsolete] upstream. Remove a member that uses
+     a type we do not have (frames, element or JavaScript handles, workers,
      the HTTP-only API client, tracing, video, HAR, the clock, raw protocol
      sessions, geolocation, ...). In an options class, remove the property
      and its line in the copy constructor.
@@ -519,7 +521,7 @@ marker lines (PARITY RECORD below). Regenerate rather than hand-edit.
 When a later version adds an upstream member or file, take its text from the
 pinned tag through the same tool, and regenerate the parity record.
 
-PlayTest ADDITIONS to a familiar options class (phase 7: Stable on
+PlayTest ADDITIONS to a familiar options class (Stable on
 PageScreenshotOptions and LocatorScreenshotOptions) go through the same
 helper (its addition list and its own documentation entry), so the
 regenerated file carries them: the header note then ends "PlayTest option
@@ -586,7 +588,7 @@ buildTransitive/ (packed under buildTransitive/, compiled into consumers)
     evidence scope), an assembly fixture and a BeforeAfterTestAttribute for
     the lifecycle hooks (its After passes the body's outcome, read from
     TestContext.Current.TestState, which xUnit v3 has already set there -
-    proved in phase 7 - and writes the failure-artifacts folder into the
+    proved by a run - and writes the failure-artifacts folder into the
     test's output), and the guard that fails a plain [Fact]/[Theory]
     carrying [PlayTestBrowser] on its method.
   Rules for these files: first line `#nullable disable`, then an
@@ -630,17 +632,17 @@ Browser availability: Runner/BrowserAvailability.cs answers "is this
   path to a missing file means NOT found - else the platform's install
   locations and PATH names).
 
-Screenshot recording and failure artifacts (phase 7): the adapter reports
+Screenshot recording and failure artifacts: the adapter reports
   every run, test and test body to PlayTestRunnerHooks; the default
   observer (Evidence/EvidenceObserver) records and writes the artifacts. See
   "EVIDENCE AND ADD-ONS". The consumer gate's scenarios 80 to 83 prove them
   through the packed package.
 
-AN ALL-SKIPPED RUN (re-checked in phase 7 with xUnit v3 4.0.3 and
+AN ALL-SKIPPED RUN (checked with xUnit v3 4.0.3 and
   Microsoft.Testing.Platform 2.5.2): when every selected test is skipped,
   the test executable and dotnet test both exit 0 (dotnet test prints "Zero
   tests ran" in its summary); a run whose filter selects NO test exits 8.
-  The phase 1 record's "8 for all skipped" no longer holds.
+  A project record that says "8 for all skipped" is wrong.
 
 
 THE LAUNCH LAYER
@@ -655,7 +657,7 @@ under test and hand out pages for it. Three modes (PlayTestHostingMode):
      factory (KestrelApplicationFactory) with
      kestrel.Listen(IPAddress.Loopback, port): called through
      WithWebHostBuilder the port is ignored and it binds localhost:5000
-     (proved in phase 1). Services is the backend's service provider;
+     (proved by a run). Services is the backend's service provider;
      ConfigureServices replaces services (after the application's own
      registrations); ConfigureWebHost reaches the web host builder.
   2. SeparateProcess - LaunchProcessAsync(startInfo, options): the backend as
@@ -678,7 +680,7 @@ and the .NET runtime of the stopped program removes its own temporary files.
 .NET has no managed way to send SIGTERM to another process (Process.Kill
 sends SIGKILL).
 
-A ZOMBIE MAIN THREAD IS NOT A STOPPED PROCESS (phase 5): /proc/[pid]/stat
+A ZOMBIE MAIN THREAD IS NOT A STOPPED PROCESS: /proc/[pid]/stat
 shows the MAIN thread's state. A process whose main thread has ended while
 others still run shows 'Z' there and still holds its files and its listening
 socket (proved on the laptop with a program whose main thread ended with the
@@ -773,14 +775,13 @@ browser writes and every other valid PNG decode to RGBA8888). Decoder
 failures become PlayTestException with the size and the reason.
 
 WORKAROUND TO REMOVE: ImagingPngReader.Decode catches
-System.IO.InvalidDataException and rethrows it as PlayTestException, because
-CodeBrix.Imaging (the pinned package) lets that exception escape, instead of an
-ImageFormatException, for a PNG whose chunk checksums are valid but whose
+System.IO.InvalidDataException and rethrows it as PlayTestException, for a
+CodeBrix.Imaging without the fix, which lets that exception escape, instead of
+an ImageFormatException, for a PNG whose chunk checksums are valid but whose
 compressed stream is corrupt (its decoder wrappers do not convert the zlib
 stream's exception). The fix is made in the CodeBrix.Imaging repository
-(Formats/ImageDecoderUtilities.cs, Identify and Decode) and is NOT yet
-published. REMOVE the catch once a CodeBrix.Imaging package containing the fix
-is pinned here; the *corrupt_compressed_stream* tests of
+(Formats/ImageDecoderUtilities.cs, Identify and Decode) and the package pinned
+here contains it. REMOVE the catch; the *corrupt_compressed_stream* tests of
 Evidence/ImagingPngReaderTests must still pass without it.
 
 Rule for the tests that use PixelStats: assertions over rendered content are
@@ -793,7 +794,7 @@ THE OBJECT MODEL
 ================
 Engine/ holds one internal class per contract interface (PlayTestImpl,
 BrowserTypeImpl, BrowserImpl, BrowserContextImpl, PageImpl (ResponseImpl and
-the other network classes are in Network/ since phase 6),
+the other network classes are in Network/),
 SelectorsImpl). They speak to IBrowserBackend only; no protocol detail
 reaches them. Rules they follow:
   - Every public operation runs through one helper: closed check, SlowMo
@@ -811,9 +812,9 @@ reaches them. Rules they follow:
     waiting loop (Waiter) used by everything. Expiry throws
     System.TimeoutException with "Timeout <n>ms exceeded.", what was waited
     for, and the operation's call log from the event stream.
-  - The event stream (Engine/EventStream.cs, plan 5.7): per context, every
+  - The event stream (Engine/EventStream.cs): per context, every
     action with target, start, end and result or error, its steps, and the
-    page lifecycle; since phase 6 also every request, response, finish,
+    page lifecycle; also every request, response, finish,
     failure, route answer, WebSocket and console message (EventKind.Network,
     EventKind.Console), so a call log shows what the network did meanwhile.
     Internal now, plain data shaped to become public.
@@ -833,8 +834,8 @@ reaches them. Rules they follow:
     Chromium's deep serialisation) and are converted once, in C#.
     The library's own script is only the catalogue's (see below).
 
-LOCATORS (phase 4)
-==================
+LOCATORS
+========
 A locator (Engine/LocatorImpl) is a LAZY query (Selectors/LocatorQuery: a
 list of steps) resolved again on every use; nothing is held between uses.
 One resolution:
@@ -919,7 +920,7 @@ elements are polled 0, 20, 50, 100, 100, 500 ms; the call log says why
 ("element is not enabled", "<div ...> intercepts pointer events", ...).
 Force skips the checks and the hit test; Trial does everything but the input.
 
-BEFORE ANY LOCATOR LOOKS AT THE PAGE (phase 10, LocatorImpl.ResolveAsync; every
+BEFORE ANY LOCATOR LOOKS AT THE PAGE (LocatorImpl.ResolveAsync; every
 read, action and assertion resolves through it):
   - the first paint (Chromium): a document committed less than
     PageLifecycle.FirstPaintLimit (1 s) ago that has not reported its first
@@ -967,9 +968,9 @@ call log.
     dispatchDragEvent dragEnter / dragOver / drop. Firefox: a pointer drag
     works; a draggable source (draggable="true", a link or an image) fails AT
     ONCE with the Html5DragAndDrop message - checked on the RESOLVED source
-    in the first attempt (phase 10: the check used to run before the source
-    existed, so a drag called right after GotoAsync ran a pointer drag that
-    could never drop, until the assertion's time limit).
+    in the first attempt (were it checked before the source exists, a drag
+    called right after GotoAsync would run a pointer drag that could never
+    drop, until the assertion's time limit).
   - Tap needs a context with HasTouch (Chromium Emulation.setTouchEmulationEnabled
     on every page of the context); Firefox cannot emulate a touch screen, so
     HasTouch = true fails at NewContextAsync with the TouchScreenEmulation
@@ -1012,8 +1013,8 @@ and the texts aria-errormessage names). ToHaveJSProperty: Chromium
 Runtime.getProperties; Firefox only value, checked and indeterminate
 (elementState), others throw the ElementProperties message.
 
-THE PAGE'S SURROUNDINGS (phase 5)
-=================================
+THE PAGE'S SURROUNDINGS
+=======================
 The back ends report popups, dialogs, file choosers and downloads to ONE
 sink, IBackendEventSink (Protocols/BackendSurroundings.cs), which BrowserImpl
 implements and installs at launch. Calls come on the protocol's dispatch task
@@ -1148,8 +1149,8 @@ Cookies, saved state, permissions (Engine/BrowserContextImpl.State.cs)
     <id>". Unknown permission names fail with "Unknown permission: <name>".
 
 
-THE PAGE'S NETWORK (phase 6)
-============================
+THE PAGE'S NETWORK
+==================
 Requests, responses, WebSockets, console messages and uncaught page errors are
 reported by the back ends to the same sink as the page's surroundings:
 IBackendEventSink inherits IBackendNetworkSink (Protocols/BackendNetwork.cs:
@@ -1196,7 +1197,7 @@ The model (Network/, namespace CodeBrix.WebPlatform.PlayTest.Network)
     either). On Firefox adding a frame handler fails with WebSocketFrames,
     adding Close/SocketError or reading IsClosed with WebSocketClose.
 
-The interception pipeline (plan 5.7)
+The interception pipeline
   - Routes: RouteList per page and per context (newest first) of RouteEntry
     (UrlMatcher: glob with the context's BaseURL, Regex, or predicate; the
     handler, Action<IRoute> or Func<IRoute, Task>; Times; the calls in
@@ -1295,8 +1296,8 @@ Engine/BrowserContextImplTests.Network.cs, Engine/PageImplTests.Network.cs
 /api/test/redirect makes redirect chains.
 
 
-EVIDENCE AND ADD-ONS (phase 7)
-==============================
+EVIDENCE AND ADD-ONS
+====================
 Screenshots (Engine/PageImpl.Screenshots.cs, Engine/LocatorImpl.Screenshots.cs,
 the shared rules in Evidence/Screenshots.cs, the back ends'
 CaptureScreenshotAsync in Protocols/*/...Evidence.cs)
@@ -1345,7 +1346,7 @@ CaptureScreenshotAsync in Protocols/*/...Evidence.cs)
   - Stable (the library's addition, as on the desktop): capture, then again
     every 100 ms (plus the capture time) until two consecutive captures are
     byte-identical (the browsers' encoders give identical bytes for identical
-    pixels - proved in phase 1); a Timeout fails with "Timeout <n>ms
+    pixels - proved by a run); a Timeout fails with "Timeout <n>ms
     exceeded. Waiting for two consecutive identical screenshots." An element
     capture reads the box again for every capture.
   - NEW SURFACE (Chromium): the browser is launched with the feature
@@ -1354,10 +1355,10 @@ CaptureScreenshotAsync in Protocols/*/...Evidence.cs)
     of waiting for the page's own next frame. Without it, a page that is not
     its window's front tab (an opener behind its popup) captured in seconds,
     and after a capture beyond the viewport waited for ever (Chrome and Edge
-    158, phase 7). Bringing the page to the front before a capture was tried
+    158). Bringing the page to the front before a capture was tried
     and dropped: before EVERY capture it made captures stall as well, and it
     changes which tab is in front.
-  - The frame-capture hook (plan 5.7): Screenshots.FrameCaptured (internal
+  - The frame-capture hook: Screenshots.FrameCaptured (internal
     event) gets every capture a test asked for.
 
 Failure artifacts and screenshot recording (Evidence/EvidenceObserver.cs,
@@ -1401,11 +1402,12 @@ TestScope.cs, TestPaths.cs)
     /attempt-N for a repeated test; unsafe names escaped, long names and
     collisions hashed (the desktop rules).
 
-Headed mode and SlowMo: built in phases 2, 3 and 8 (Headless and SlowMo
-  preferences, --headless=new / --headless left out, 250 ms headed by
-  default); phase 7 added the argument tests. The library's own suite runs
-  headless only. A maintainer may WATCH it: PLAYTEST_SUITE_HEADED=1 makes the
-  shared browsers headed (SlowMo from CODEBRIX_PLAYTEST_SLOWMO, else 250 ms)
+Headed mode and SlowMo (Headless and SlowMo preferences, --headless=new /
+  --headless left out, 250 ms headed by default; the argument tests are in
+  Browsers/ChromiumArgumentsTests and FirefoxProfileTests). The library's
+  own suite runs headless only. A maintainer may WATCH it:
+  PLAYTEST_SUITE_HEADED=1 makes the shared browsers headed (SlowMo from
+  CODEBRIX_PLAYTEST_SLOWMO, else 250 ms)
   and enables Engine/HeadedLaunchTests (otherwise skipped: it opens a window).
 
 WebGPU (PlayTestOptions.WebGpu, PlayTestWebGpu, PlayTestApplication.WebGpu /
@@ -1430,10 +1432,10 @@ GetWebGpuAsync, PlayTestWebGpuInfo)
 
 Sound (PlayTestApplication.Audio, PlayTestAudio, PlayTestAudioContext)
   - Chromium: WebAudio.enable is SENT in every page's paused set-up (awaited
-    after the resume, the phase 5 rule), contextCreated / contextChanged /
-    contextWillBeDestroyed kept per page, cleared on every main-frame
-    Page.frameNavigated (contextWillBeDestroyed never comes on navigation,
-    phase 1); WebAudio.getRealtimeData per realtime context at the read.
+    after the resume, as every set-up command), contextCreated /
+    contextChanged / contextWillBeDestroyed kept per page, cleared on every
+    main-frame Page.frameNavigated (contextWillBeDestroyed never comes on
+    navigation); WebAudio.getRealtimeData per realtime context at the read.
   - WaitForRunningAsync: a realtime context, running, whose clock moved at
     least 50 ms between two reads 100 ms apart. Never assert an exact sample
     rate (48000 with the desktop's sound server, 44100 without one).
@@ -1463,10 +1465,10 @@ setInputValue (both; on Chromium it also clears a file input, because
 DOM.setFileInputFiles with no files leaves the input unchanged); insertText
 (Firefox); elementArray (Chromium, main world: the one array of elements
 EvaluateAllAsync hands the developer's function); readLocalStorage and
-writeLocalStorage (Firefox, phase 5: BiDi's storage module has no
+writeLocalStorage (Firefox: BiDi's storage module has no
 localStorage; writeLocalStorage REPLACES the origin's items, clearing it
-first, so SetStorageStateAsync can empty an origin); webGpuInfo (both,
-phase 7: whether a page is given a WebGPU adapter; sent only in PlayTest's
+first, so SetStorageStateAsync can empty an origin); webGpuInfo (both:
+whether a page is given a WebGPU adapter; sent only in PlayTest's
 own probe tab, once per browser a PlayTestApplication launches). The
 screenshot options send NO script: the caret is hidden by a protocol-made
 inspector stylesheet (CSS, Chromium only) and animations are stopped
@@ -1477,10 +1479,8 @@ the clipboard with their own EvaluateAsync. The review sheet for the owner:
 
 NO UNBUILT MEMBERS
 ==================
-While the build phases ran, a contract member that a later phase would build
-lived in a <Class>.Pending.cs file and threw until it was built. That
-scaffolding is gone, the marker types included: the shipped rule is the
-plan's "an unbuilt member is ABSENT, never a stub" - a member that is not
+An unbuilt member is ABSENT, never a stub (no <Class>.Pending.cs file, no
+member that throws until it is built, no marker type): a member that is not
 built goes out of the contracts (through the adapter tool) and into the
 parity record as future. Contracts/ContractImplementationTests guards it:
 every public interface has an implementation, no *.Pending.cs file exists
@@ -1500,8 +1500,8 @@ BROWSER DIFFERENCES MET (and the decision taken)
     it will not display (a 404 with a JSON body), after the response
     arrived. Both are completed navigations: GotoAsync returns the response.
   - Reload: Firefox revalidates the cached document and its protocol reports
-    the server's 304; Chrome and Edge report 200. Phase 10 (the ControlGallery
-    comparison asserts 200): a navigation's 304 is reported as the STORED
+    the server's 304; Chrome and Edge report 200. As the ControlGallery
+    comparison asserts 200, a navigation's 304 is reported as the STORED
     response it stands for (the Fetch standard's response, which is what
     Chrome reports): the status and status text of this page's latest 2xx
     response of that address, its headers updated by the 304's
@@ -1520,11 +1520,11 @@ BROWSER DIFFERENCES MET (and the decision taken)
   - Firefox's browsingContext.create of a tab without a reference tab can
     fail with DiscardedBrowsingContextError while another context's tabs are
     being closed (seen with parallel tests); that one error is retried.
-    Phase 5: every Firefox page is a WINDOW of its own (browsingContext.create
-    type window), no longer a tab beside Firefox's first tab: the tabs of one
-    window hide each other, so with tests in parallel another test's new tab
-    or BringToFrontAsync made a page "hidden" (document.visibilityState). A
-    window's tabs are now its page and that page's own popups.
+    Every Firefox page is a WINDOW of its own (browsingContext.create type
+    window), not a tab beside Firefox's first tab: the tabs of one window
+    hide each other, so with tests in parallel another test's new tab or
+    BringToFrontAsync would make a page "hidden" (document.visibilityState).
+    A window's tabs are its page and that page's own popups.
   - History moves and reloads do not say which document they start (both
     protocols, except a BiDi reload): the engine waits for the next document,
     or for a same-document change that really changes the address (and, on
@@ -1532,40 +1532,40 @@ BROWSER DIFFERENCES MET (and the decision taken)
     history update while the move runs (a router replacing its address as
     it starts) does not end the wait.
 
-  - Phase 4. Firefox's accessibility locator matches exact names only and
+  - Firefox's accessibility locator matches exact names only and
     reports no names, roles or descriptions: the two-step name match
     ("LOCATORS"); IncludeHidden, Description, ToHaveAccessibleDescription and
     non-exact ToHaveAccessibleName fail with the capability message.
-  - Phase 4. With Shift held, a key named by its VALUE ("d") is reported as
+  - With Shift held, a key named by its VALUE ("d") is reported as
     "D" by Firefox (WebDriver applies the shift) but as "d" by Chrome and Edge
     (the familiar layout rule: a key named by its value has no shifted form).
     Name the code ("KeyD") for the same result everywhere.
-  - Phase 4. Firefox counts quick clicks (detail 2, dblclick) only within one
+  - Firefox counts quick clicks (detail 2, dblclick) only within one
     action sequence: clicks without a Delay are sent as one sequence on both
     back ends; with a Delay they are separate calls.
-  - Phase 4. Firefox's touch events stay off on a desktop and BiDi has no
+  - Firefox's touch events stay off on a desktop and BiDi has no
     touch-screen emulation: HasTouch = true fails at NewContextAsync
     (TouchScreenEmulation). Chrome and Edge emulate one touch point.
-  - Phase 4. A synthesized HTML5 drag never drops in Firefox: DragTo /
+  - A synthesized HTML5 drag never drops in Firefox: DragTo /
     DragAndDrop with a draggable source fail at once (Html5DragAndDrop);
     pointer-event drags work everywhere.
-  - Phase 4. Chromium's DOM.getNodeForLocation takes document coordinates, not
+  - Chromium's DOM.getNodeForLocation takes document coordinates, not
     viewport ones: the hit test adds the scroll offset (Page.getLayoutMetrics).
-  - Phase 4. Chromium pages run with Emulation.setFocusEmulationEnabled, so
+  - Chromium pages run with Emulation.setFocusEmulationEnabled, so
     focus and blur work in every tab at once (parallel tests).
-  - Phase 5. A Chromium popup without an opener (target=_blank) answers its
+  - A Chromium popup without an opener (target=_blank) answers its
     set-up commands only after it is resumed: set-up commands are sent
     before the resume and awaited after it ("THE PAGE'S SURROUNDINGS").
-  - Phase 5. Chromium refuses a second locale override in a renderer that
+  - Chromium refuses a second locale override in a renderer that
     already has one (a popup with an opener shares its opener's): ignored.
-  - Phase 5. Chromium's DOM.setFileInputFiles with no files does nothing;
+  - Chromium's DOM.setFileInputFiles with no files does nothing;
     clearing goes through setInputValue. Firefox's input.setFiles [] clears.
-  - Phase 5. Firefox cannot cancel a download (CancelDownload); BiDi grants
+  - Firefox cannot cancel a download (CancelDownload); BiDi grants
     permissions per origin only (applied per origin as pages navigate);
     clipboard needs no permission in Firefox; localStorage needs the
     catalogue; a cookie without SameSite reads back "None" and is written
     back without the attribute.
-  - Phase 5. Chromium answers DOM.getContentQuads of a node the page has
+  - Chromium answers DOM.getContentQuads of a node the page has
     REMOVED since the snapshot with the same "Could not compute content
     quads" as for a node that is not rendered: the box read then checks the
     node's isConnected (Runtime.getProperties) and reports a stale element,
@@ -1573,53 +1573,54 @@ BROWSER DIFFERENCES MET (and the decision taken)
     null BoundingBoxAsync right after a page appeared). The fixture's
     stylesheet is added by the WebAssembly while it renders, so the suite's
     BrowserTest.OpenAsync also waits for it to load.
-  - Phase 5. Firefox rejects an invalid time zone when the context is made,
+  - Firefox rejects an invalid time zone when the context is made,
     Chromium only when a page is set up: PlayTest refuses it at
     NewContextAsync on both.
-  - Phase 6. Firefox reports a WebSocket only as its handshake request (an
+  - Firefox reports a WebSocket only as its handshake request (an
     http: URL, headers Sec-WebSocket-*): reported as the WebSocket (ws:), never
     as a request; no frames, errors or closing (WebSocketFrames,
     WebSocketClose).
-  - Phase 6. Firefox ends a navigation to an error response it does not
+  - Firefox ends a navigation to an error response it does not
     display (a 404 with JSON) with fetchError NS_ERROR_NET_ERROR_RESPONSE after
-    the whole response: reported as FINISHED (as the phase 3 navigation rule);
+    the whole response: reported as FINISHED (as the navigation is, above);
     its body is not kept by the data collector ("aborted"), so BodyAsync fails
     with UndisplayedErrorBody. Chrome and Edge keep it.
-  - Phase 6. Chromium aborts a 204 subresource response (loadingFailed); it is
+  - Chromium aborts a 204 subresource response (loadingFailed); it is
     reported as finished, as other browsers do.
-  - Phase 6. Firefox's network.addIntercept is scoped by browsing contexts
+  - Firefox's network.addIntercept is scoped by browsing contexts
     only: a popup of a context with routes is intercepted at contextCreated,
     and its first request can race that.
-  - Phase 6. Firefox's network.getData gives a request body only through a
+  - Firefox's network.getData gives a request body only through a
     data collector: every user context gets one at creation (request and
     response bodies).
-  - Phase 6. Chrome's Page.navigate trims a referrer to its origin under the
+  - Chrome's Page.navigate trims a referrer to its origin under the
     default policy: PlayTest sends referrerPolicy unsafeUrl (the familiar
     choice), so the Referer is sent as given.
-  - Phase 7. Chromium captures of a page behind another tab of its window
+  - Chromium captures of a page behind another tab of its window
     stalled until the browser was launched with CDPScreenshotNewSurface (see
     "EVIDENCE AND ADD-ONS", NEW SURFACE). Firefox pages are windows of their
-    own (phase 5).
-  - Phase 7. Chromium dropped a raw mouse move sent right after a page
-    appeared (no "mousemove" reached the page; the phase 6 flake "Last
-    move: none", seen again on Chrome in phase 7): the browser is launched
+    own.
+  - Chromium dropped a raw mouse move sent right after a page
+    appeared (no "mousemove" reached the page; the flake "Last move: none",
+    see FLAKES SEEN AND THEIR STATUS): the browser is launched
     with --allow-pre-commit-input (the familiar switch too), so input is not
     dropped while the new document has not painted yet.
-  - Phase 7. Firefox's captures never show the text caret; Chromium's do
+  - Firefox's captures never show the text caret; Chromium's do
     (blinking): hidden by default through an inspector stylesheet.
-  - Phase 7. Firefox cannot omit the default background or stop animations
+  - Firefox cannot omit the default background or stop animations
     for a capture (ScreenshotWithoutBackground, ScreenshotAnimationsStopped);
     it has no WebGPU here and no audio observation.
-  - Phase 7. Chromium element captures enclose the box in whole pixels (one
+  - Chromium element captures enclose the box in whole pixels (one
     pixel wider for a fractional position); Firefox's element clip takes the
     element's own box.
-  - Phase 11. Window focus: Chrome and Edge emulate focus for every page;
+  - Window focus: Chrome and Edge emulate focus for every page;
     Firefox pages are windows of their own and only one has the window
     focus, so a parallel test's new window can take it. The focused element
     stays document.activeElement (focus reads and ToBeFocusedAsync hold), but
     the focus ring and focus-dependent styles can leave the picture.
 
-DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 4, and the decision taken)
+DIFFERENCES FROM THE REFERENCE BEHAVIOUR (locators, actions and assertions,
+and the decision taken)
 ==========================================================================
 The reference is the familiar library at the pinned tag, as observed through
 the ControlGallery sample on Chrome (scratch
@@ -1653,7 +1654,8 @@ there is matched. Where ours differs:
     Firefox computedStyle with the pseudo-element) but the fixture has no
     element with a ::before or ::after rule, so it is not covered by a test.
 
-DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 5, and the decision taken)
+DIFFERENCES FROM THE REFERENCE BEHAVIOUR (the page's surroundings, and the
+decision taken)
 ==========================================================================
   - In-memory file payloads are written to the context's temporary folder
     and set from disk; the reference builds File objects by script. So the
@@ -1671,7 +1673,8 @@ DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 5, and the decision taken)
     are the reference's texts; timeouts of event waits use this library's
     timeout wording ("Timeout <n>ms exceeded. Waiting for event "popup".").
 
-DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 6, and the decision taken)
+DIFFERENCES FROM THE REFERENCE BEHAVIOUR (the page's network, and the
+decision taken)
 ==========================================================================
   - A route handler that throws: the request is continued and the failure is
     recorded in the event stream; the reference leaves the request paused
@@ -1704,7 +1707,8 @@ DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 6, and the decision taken)
     "Response body is unavailable for redirect responses", "\"referer\" is
     already specified as extra HTTP header"). DECISION: kept.
 
-DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 7, and the decision taken)
+DIFFERENCES FROM THE REFERENCE BEHAVIOUR (screenshots, and the decision
+taken)
 ==========================================================================
   - Caret hiding and stopping animations are done by protocol (an inspector
     stylesheet; the Animation domain with a frozen timeline), the reference by
@@ -1720,10 +1724,10 @@ DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 7, and the decision taken)
   - Stable is the library's own addition (an option property added to the
     two screenshot options classes through the adapter tool).
 
-DIFFERENCES FROM THE REFERENCE BEHAVIOUR (phase 10, the ControlGallery
-comparison, and the decision taken)
+DIFFERENCES FROM THE REFERENCE BEHAVIOUR (the ControlGallery comparison,
+and the decision taken)
 ==========================================================================
-The shared suite of samples/ControlGallery (159 tests in tests/Shared, the
+The shared suite of samples/ControlGallery (the tests in tests/Shared, the
 reference passing all of them on Chrome) passes UNCHANGED under this library
 on Chrome and Edge; on Firefox every failure is a declared capability gap with
 its "cannot pass on Firefox" message (the sample's MAINTAINER-README lists
@@ -1845,44 +1849,44 @@ Every intermittent failure met while Version 1 was built, and what became of
 it. A new one goes here with its message (capture it: the failure artifacts
 and the test output hold it).
   - Edge: a history move raced the application's router (the router replaced
-    the address as the move started). FIXED (phase 3): a page's own history
+    the address as the move started). FIXED: a page's own history
     update during a move does not end the wait.
   - Firefox: creating a tab raced another context's tab closes
-    (DiscardedBrowsingContextError). FIXED (phase 3): retried; since phase
-    5 every Firefox page is a window of its own.
+    (DiscardedBrowsingContextError). FIXED: retried; also, every Firefox
+    page is a window of its own.
   - The fixture's stylesheet applied after the title; Chromium "no box" for
     a node removed since the snapshot; Firefox BringToFront hiding another
-    test's page. FIXED (phase 5): see BROWSER DIFFERENCES MET.
+    test's page. FIXED: see BROWSER DIFFERENCES MET.
   - Firefox LocatorImplTests.HoverAsync_shows_the_tooltip_and_moving_away_
-    hides_it failed ONCE in phase 5 (message not captured). UNEXPLAINED; not
-    seen again in the later phases' full passes. Most likely the same cause
-    as the stylesheet-settle problem fixed in phase 10 (the tooltip test
-    hovers right after a navigation), but that is not proved.
-  - Edge (phase 6) and Chrome (phase 7) MouseImplTests.Mouse_MoveAsync_with_
-    steps_moves_continuously: "Last move: none". FIXED (phase 7): the cause
+    hides_it failed ONCE (message not captured). UNEXPLAINED; not seen
+    again in later full passes. Most likely the same cause as the
+    stylesheet-settle problem (BEFORE ANY LOCATOR LOOKS AT THE PAGE; the
+    tooltip test hovers right after a navigation), but that is not proved.
+  - Edge and Chrome MouseImplTests.Mouse_MoveAsync_with_
+    steps_moves_continuously: "Last move: none". FIXED: the cause
     was input dropped before the new document's first paint; Chrome and
     Edge are launched with --allow-pre-commit-input.
   - Chrome + Edge MouseImplTests.Mouse_ClickAsync_DblClickAsync... (an empty
-    box), once in phase 7. Most likely FIXED by the phase 10 first-paint wait
+    box), once. Most likely FIXED by the first-paint wait
     (BEFORE ANY LOCATOR LOOKS AT THE PAGE); not seen since.
   - A test with a 400 ms default assertion time limit disturbed a parallel
-    test (the default is process-wide). FIXED (phase 7): moved to its own
+    test (the default is process-wide). FIXED: moved to its own
     class, AssertionsTests, which runs alone.
-  - A separate-program hosting test failed once before the shutdown change
-    (phase 9); the zombie-thread cause was confirmed and FIXED in phase 5
-    (LinuxProcessTable); the hosting tests then passed three runs in a row.
+  - A separate-program hosting test failed once before the shutdown change;
+    the zombie-thread cause was confirmed and FIXED (LinuxProcessTable); the
+    hosting tests then passed three runs in a row.
   - Firefox PageImplTests.ScreenshotAsync_hides_the_text_caret_unless_Caret_
-    is_Initial failed once in phase 10 and again in phase 11's full pass,
+    is_Initial failed once and again in a later full pass,
     where the message held the two captures: the field WITH its focus ring
     in one, WITHOUT it in the next. CAUSE: on Firefox every page is a window
     of its own, and another parallel test's new window took the window
     focus (the element stays the document's active element; the ring goes).
-    Not a caret problem. FIXED in the test (phase 11): it captures the
+    Not a caret problem. FIXED in the test: it captures the
     inside of the field only, away from the border and the ring. The
     consumer guide mentions the behaviour (WHAT FIREFOX CANNOT DO).
   - Firefox LocatorImplTests.BoundingBoxAsync_waits_for_a_stylesheet_the_
-    page_is_still_loading failed once in phase 11's second full pass (it
-    passed in the first, and alone afterwards): the box read was the
+    page_is_still_loading failed once in a full pass (it passed in the
+    pass before, and alone afterwards): the box read was the
     UNSTYLED one (x 8, y 692.6, 1904 x 0 instead of 417, 556, 1086 x 192).
     OPEN: the stylesheet wait is driven by network events only, with a
     100 ms settling time (BEFORE ANY LOCATOR LOOKS AT THE PAGE). Either the
@@ -1890,8 +1894,8 @@ and the test output hold it).
     link and Firefox reporting that request, or Firefox needed longer than
     the settling time to apply the stylesheet on a loaded machine. An exact
     "stylesheets applied" check needs a new catalogue function (the owner's
-    decision); a longer settling time only narrows the window. Not changed
-    in phase 11.
+    decision); a longer settling time only narrows the window. Not
+    changed.
   - WINDOWS, the first full run there: BrowserLifecycleGateTests left the
     launch folder behind ("The process cannot access the file 'DIPS' /
     'CrashpadMetrics-active.pma' / '000003.log' because it is being used by
@@ -1997,9 +2001,9 @@ TEMPORARY THINGS TO REMOVE
 ==========================
 (The order of publishing is the owner's; these follow it.)
   - The CodeBrix.Imaging workaround in Evidence/ImagingPngReader.cs (the
-    catch of InvalidDataException; see PIXEL STATISTICS), once a
-    CodeBrix.Imaging package with the fix is published and pinned in the
-    csproj. The *corrupt_compressed_stream* tests must still pass.
+    catch of InvalidDataException; see PIXEL STATISTICS): the
+    CodeBrix.Imaging package pinned in the csproj has the fix. The
+    *corrupt_compressed_stream* tests must still pass.
   - Afterwards, clear the NuGet cache entries of the temporary versions:
     ~/.nuget/packages/codebrix.webplatform.playtest.apachelicenseforever and
     the locally built CodeBrix.WebPlatform (1.0.333.404), WebGpu
@@ -2016,12 +2020,12 @@ WHAT WAITS ON THE OWNER
     gap.
   - The decisions taken in his absence, recorded in the plan and in the
     DIFFERENCES FROM THE REFERENCE BEHAVIOUR sections.
-  - The Windows and macOS runs (NOT YET PROVED above).
+  - The macOS runs and the rest of NOT YET PROVED above.
   - The remaining TEMPORARY THINGS TO REMOVE.
   - Open technical choices: the stylesheet settle time (PageImpl.
     StylesheetSettleTime, 100 ms) is a heuristic - an exact "stylesheet
     applied" check would need a new injected function (its regression test
-    failed once on Firefox in phase 11, see FLAKES); the WebGpu
+    failed once on Firefox, see FLAKES); the WebGpu
     package's canvas has an aria-label but no role (the ControlGallery
     sample sets role="img" itself; the cleaner fix is in that package).
 

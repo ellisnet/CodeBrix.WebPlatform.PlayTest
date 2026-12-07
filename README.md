@@ -118,6 +118,9 @@ https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/tree/main/samples/Cont
 Additional sample code and usage examples are available in the `CodeBrix.WebPlatform.PlayTest.Tests` project:
 https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/tree/main/tests/CodeBrix.WebPlatform.PlayTest.Tests
 
+Blueprints - how-to recipes drawn from the ControlGallery sample application and its tests, one file per topic, each with the code and the file it came from - start at `BLUEPRINTS-Index.md` in the repository:
+https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/blob/main/BLUEPRINTS-Index.md
+
 ## License
 
 CodeBrix.WebPlatform.PlayTest is licensed under the Apache License 2.0 - see the

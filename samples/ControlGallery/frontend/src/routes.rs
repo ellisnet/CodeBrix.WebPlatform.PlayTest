@@ -2,8 +2,8 @@
 //! be opened directly, and back, forward and reload work.
 //!
 //! The router macro's code for the catch-all route (`/:..segments`) has a call the compiler reports as unreachable
-//! (Dioxus 0.7.10's Routable derive with this Rust release); the lint is allowed here, in the module that holds the
-//! Routable enum and nothing else of the application's logic.
+//! (with the Dioxus Routable derive that the frontend's Cargo.toml pins); the lint is allowed here, in the module that
+//! holds the Routable enum and nothing else of the application's logic.
 #![allow(unreachable_code)]
 
 use dioxus::prelude::*;

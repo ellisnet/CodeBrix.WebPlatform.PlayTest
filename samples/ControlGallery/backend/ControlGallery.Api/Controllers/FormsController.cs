@@ -15,7 +15,10 @@ namespace ControlGallery.Api.Controllers;
 [Route("api/forms")]
 public sealed class FormsController : ControllerBase
 {
-    /// <summary>The message of the backend's own check of the required field.</summary>
+    /// <summary>
+    /// The message of the backend's own check of the required field. The forms page shows the same text from its own
+    /// check before posting (<c>FULL_NAME_REQUIRED</c> in frontend/src/pages/forms.rs); the two are kept equal by hand.
+    /// </summary>
     public const string FullNameRequired = "Enter your full name.";
 
     private readonly GalleryState state;

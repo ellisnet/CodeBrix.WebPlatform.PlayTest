@@ -59,8 +59,9 @@ Rust / Dioxus frontend, strict Content-Security-Policy, no JavaScript of its
 own), with pages built so that every test has a visible, deterministic
 outcome. The test project hosts its backend in process with this library's
 own launch layer. Its pages, test ids, users and endpoints are in its
-MAINTAINER-README.txt. It is not in the root solution (see MAINTAINER-README.txt
-at the repository root).
+MAINTAINER-README.txt. Its backend and build program are in the root solution;
+its Rust frontend is built by its build program (see MAINTAINER-README.txt at
+the repository root).
 
 
 TEST PROJECT

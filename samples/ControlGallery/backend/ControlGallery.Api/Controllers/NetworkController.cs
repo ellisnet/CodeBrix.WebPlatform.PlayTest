@@ -78,6 +78,10 @@ public sealed class NetworkController : ControllerBase
     }
 
     /// <summary>Always fails with 500 and the standard problem body (code server_error).</summary>
+    /// <remarks>
+    /// The 204 declaration is never sent: the backend mapper needs every action to declare a success answer, and a
+    /// 204 with no body gives the generated client a function that returns nothing on success.
+    /// </remarks>
     /// <returns>500.</returns>
     [HttpGet("fail")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -90,6 +94,10 @@ public sealed class NetworkController : ControllerBase
         });
 
     /// <summary>Always answers 404 with the standard problem body (code not_found).</summary>
+    /// <remarks>
+    /// The 204 declaration is never sent: the backend mapper needs every action to declare a success answer (see
+    /// <see cref="Fail"/>).
+    /// </remarks>
     /// <returns>404.</returns>
     [HttpGet("missing")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

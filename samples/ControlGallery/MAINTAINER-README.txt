@@ -22,7 +22,7 @@ to prove that a test passes both ways and to compare writing tests with the
 two libraries, which should feel almost the same. The comparison runs on
 Google Chrome only, the Chrome installed on the machine, on both sides.
 
-The application is shaped like the platform's SoundAndPicture sample:
+The application has three parts:
 
   - one ASP.NET Core backend (the platform's two Backend calls, the platform's
     strict Content-Security-Policy unchanged, attribute-routed controllers, one
@@ -36,7 +36,7 @@ No JavaScript of the sample's own: the only JavaScript in the built site is the
 glue the Rust toolchain generates (wasm-bindgen, dx). The browser is reached
 from Rust through web-sys and js-sys.
 
-It was derived from the repository's fixture application
+It overlaps the repository's fixture application
 (tests/CodeBrix.WebPlatform.PlayTest.Tests.Site) and is kept SEPARATE on
 purpose (samples are self-contained; the duplication is intentional): the
 fixture serves the library's own tests and may grow test-only oddities, the
@@ -75,9 +75,10 @@ the headers and provenance lines of source files adapted from upstream. It
 never reaches what a package consumer meets (the package's contracts,
 messages, XML documentation and AGENT-README.txt).
 
-Package: Microsoft.Playwright 1.65.1 (MIT, Microsoft Corporation), which
-bundles playwright-core (Apache-2.0) and Node.js. It is a dependency of that
-test project only; nothing of it is part of the PlayTest package.
+Package: Microsoft.Playwright (MIT, Microsoft Corporation; its version is in
+that project file), which bundles playwright-core (Apache-2.0) and Node.js. It
+is a dependency of that test project only; nothing of it is part of the
+PlayTest package.
 
 
 LAYOUT
@@ -110,8 +111,9 @@ PREREQUISITES
 =============
 The .NET SDK the global.json selects, Rust with the wasm32-unknown-unknown
 target, and Google Chrome installed (the PlayTests project's own tests also
-use Microsoft Edge and Firefox; see THE PLAYTESTS PROJECT). Everything else (dx, wasm-bindgen,
-wasm-opt, Tailwind, the platform's crates) arrives with the NuGet packages;
+use Microsoft Edge and Firefox; see THE PLAYTESTS PROJECT). Everything else
+(dx, wasm-bindgen, wasm-opt, Tailwind, the platform's crates) arrives with the
+NuGet packages;
 the frontend builds offline from the platform's vendored crates
 (CrateMode.PlatformCratesOnly).
 `dotnet run --project build/ControlGallery.BuildFrontend -- check` says what
@@ -286,11 +288,12 @@ from here):
                      RequireAdapter's message, the page's fallback); the audio
                      context of the tone through app.Audio (Chrome, Edge)
 
-RESULTS (laptop, 2026-11-29; Chrome 158, Edge 158, Firefox 161):
-  - The 159 shared tests pass UNCHANGED on Chrome (as with the reference) and
+WHAT A RUN SHOULD SHOW:
+  - Every shared test passes UNCHANGED on Chrome (as with the reference) and
     on Edge.
-  - On Firefox 151 pass; the 8 others fail at the call with the capability
-    message, as designed (Firefox's protocol has no such command):
+  - On Firefox every shared test passes except these, which fail at the call
+    with the capability message, as designed (Firefox's protocol has no such
+    command):
       ActionTests.HoverAsync_shows_the_tooltip_that_describes_the_button,
       FormTests.Submitting_without_a_name_shows_the_required_field_message,
       AssertionTests.Role_name_count_and_state_assertions_take_options_and_Not
@@ -306,10 +309,11 @@ RESULTS (laptop, 2026-11-29; Chrome 158, Edge 158, Firefox 161):
       KeyboardAndPointerTests.DragToAsync_drags_an_item_onto_a_drop_zone,
       KeyboardAndPointerTests.DragAndDropAsync_drags_between_two_selectors
           "HTML5 drag and drop is not supported on Firefox; ..."
-  - The PlayTest-only tests pass (24 result rows).
+  - Every result row of the PlayTest-only tests passes, on each browser the
+    test names.
   - What the comparison found and the library fixed is recorded in the
-    repository's MAINTAINER-README.txt (DIFFERENCES FROM THE REFERENCE
-    BEHAVIOUR, phase 10).
+    repository's MAINTAINER-README.txt (the DIFFERENCES FROM THE REFERENCE
+    BEHAVIOUR section on the ControlGallery comparison).
 
 AFTER A NEW PLAYTEST RELEASE: once nuget.org serves it, set
 PlayTestPackageVersion in
@@ -473,7 +477,10 @@ it). Error answers are the platform's application/problem+json body
   /api/hubs/chat               the SignalR hub ChatHub: Send(text)
   GET  /api/test/state, POST /api/test/reset   the state hooks the Playwright
                                fixture uses ([WireIgnore]; the pages never call
-                               them)
+                               them). Open to anyone in every environment, as
+                               this sample is a test target; a real
+                               application gates such hooks (by environment
+                               or authorization)
 
 
 ASSETS
@@ -501,9 +508,10 @@ WHAT THE SAMPLE DOES NOT HAVE, AND WHY
     platform maps no [FromForm] action.
   - The page title is set with codebrix_webplatform::browser::set_title, not
     Dioxus's document::Title (which runs a script the policy refuses).
-  - The router module allows the unreachable_code lint: Dioxus 0.7.10's
-    Routable derive generates an unreachable call for the catch-all route.
+  - The router module allows the unreachable_code lint: the Routable derive
+    of the Dioxus that frontend/Cargo.toml pins generates an unreachable call
+    for the catch-all route.
   - No touch test in the shared suite: tapping needs a touch-enabled context
-    (HasTouch). The PlayTest contracts have HasTouch since the library's
-    phase 4 (Chrome and Edge; Firefox cannot emulate a touch screen), so one
-    could be added; adding a shared test means running BOTH projects again.
+    (HasTouch). The PlayTest contracts have HasTouch (Chrome and Edge; Firefox
+    cannot emulate a touch screen), so one could be added; adding a shared
+    test means running BOTH projects again.

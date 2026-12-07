@@ -21,7 +21,10 @@ public sealed class UploadFile
 [WireRequired]
 public sealed class UploadRequest
 {
-    /// <summary>Which input the files came from ("single" or "multiple").</summary>
+    /// <summary>
+    /// Which input the files came from: "single", "multiple", or "button" (the hidden input whose chooser a button
+    /// opens from code).
+    /// </summary>
     public string Input { get; set; }
 
     /// <summary>The files.</summary>

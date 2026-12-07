@@ -618,9 +618,12 @@ LOCATORS
   - SELECTOR STRINGS ARE CSS ONLY (a "css=" prefix is accepted): "text=",
     "xpath=", ">>" and CSS extensions such as ":has-text()" or ":visible"
     fail with a message - use the GetBy... locators, Filter and chaining.
-    A CSS selector does not cross into a shadow root, but the GetBy...
-    locators find elements inside open shadow roots, and
-    page.Locator("#host").Locator("button") reaches into the host's.
+    A CSS selector matches in the document and inside each open shadow
+    root, but one selector cannot span a shadow boundary ("#host button"
+    does not reach the host's shadow tree); chaining does:
+    page.Locator("#host").Locator("button") reaches into the host's. The
+    GetBy... locators also find elements inside open shadow roots. Closed
+    shadow roots are never reached.
   - The page's selector shortcuts (page.ClickAsync("css"), FillAsync,
     TextContentAsync, ...) take the FIRST match unless the call's Strict =
     true or the context's StrictSelectors = true. Prefer locators.

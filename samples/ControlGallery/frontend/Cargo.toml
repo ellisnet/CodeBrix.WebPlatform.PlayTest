@@ -85,6 +85,6 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 # A panic ends the WebAssembly: the panic hook (main.rs) writes "panicked: ..." to the console as an error, then the
-# browser reports WebAssembly's "RuntimeError: unreachable" as an uncaught error (the network page's panic button).
+# browser reports WebAssembly's "RuntimeError: unreachable" as an uncaught error.
 panic = "abort"
 # No `strip`: wasm-bindgen needs the custom sections the linker writes; wasm-opt shrinks the file afterwards.
