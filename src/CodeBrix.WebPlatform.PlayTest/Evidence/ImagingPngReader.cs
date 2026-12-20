@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using CodeBrix.Imaging;
 using CodeBrix.Imaging.Formats.Png;
 using CodeBrix.Imaging.Memory;
@@ -35,13 +34,6 @@ internal static class ImagingPngReader
         catch (InvalidMemoryOperationException e)
         {
             throw new PlayTestException($"The PNG image ({header.Width}x{header.Height}) is too large to decode: {e.Message}", e);
-        }
-        // WORKAROUND: CodeBrix.Imaging lets System.IO.InvalidDataException escape (instead of an
-        // ImageFormatException) for a PNG whose chunk checksums are valid but whose compressed stream is corrupt.
-        // REMOVE this catch once a CodeBrix.Imaging package containing the fix is pinned.
-        catch (InvalidDataException e)
-        {
-            throw new PlayTestException($"The PNG image ({header.Width}x{header.Height}, {png.Length} bytes) could not be decoded: {e.Message}", e);
         }
     }
 }

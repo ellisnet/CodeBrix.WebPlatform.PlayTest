@@ -774,16 +774,6 @@ touches CodeBrix.Imaging (Image.Load<Rgba32> with the PNG decoder; every PNG a
 browser writes and every other valid PNG decode to RGBA8888). Decoder
 failures become PlayTestException with the size and the reason.
 
-WORKAROUND TO REMOVE: ImagingPngReader.Decode catches
-System.IO.InvalidDataException and rethrows it as PlayTestException, for a
-CodeBrix.Imaging without the fix, which lets that exception escape, instead of
-an ImageFormatException, for a PNG whose chunk checksums are valid but whose
-compressed stream is corrupt (its decoder wrappers do not convert the zlib
-stream's exception). The fix is made in the CodeBrix.Imaging repository
-(Formats/ImageDecoderUtilities.cs, Identify and Decode) and the package pinned
-here contains it. REMOVE the catch; the *corrupt_compressed_stream* tests of
-Evidence/ImagingPngReaderTests must still pass without it.
-
 Rule for the tests that use PixelStats: assertions over rendered content are
 statistical (fractions, bounds, averages with tolerances); exact comparisons
 only between two captures of the same run. GPU output differs between
@@ -2000,11 +1990,7 @@ installed Chrome, Edge and Firefox. Still to be run on the owner's machines:
 TEMPORARY THINGS TO REMOVE
 ==========================
 (The order of publishing is the owner's; these follow it.)
-  - The CodeBrix.Imaging workaround in Evidence/ImagingPngReader.cs (the
-    catch of InvalidDataException; see PIXEL STATISTICS): the
-    CodeBrix.Imaging package pinned in the csproj has the fix. The
-    *corrupt_compressed_stream* tests must still pass.
-  - Afterwards, clear the NuGet cache entries of the temporary versions:
+  - Clear the NuGet cache entries of the temporary versions:
     ~/.nuget/packages/codebrix.webplatform.playtest.apachelicenseforever and
     the locally built CodeBrix.WebPlatform (1.0.333.404), WebGpu
     (1.0.333.1244) and Audio (1.0.333.609) entries.

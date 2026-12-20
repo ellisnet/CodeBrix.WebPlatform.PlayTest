@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using CodeBrix.Imaging;
 using CodeBrix.WebPlatform.PlayTest.Evidence;
@@ -88,8 +87,8 @@ public class ImagingPngReaderTests
         decode.Should().Throw<PlayTestException>().Which.Message.Should().Contain("could not be decoded");
     }
 
-    // Passes with the current CodeBrix.Imaging package (its InvalidDataException is converted by the workaround in
-    // ImagingPngReader) and with a fixed package (an ImageFormatException, converted like every decode error).
+    // CodeBrix.Imaging reports a corrupt compressed stream as an ImageFormatException (InvalidImageContentException),
+    // which ImagingPngReader converts like every other decode error.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -104,7 +103,7 @@ public class ImagingPngReaderTests
         //Assert
         var thrown = decode.Should().Throw<PlayTestException>().Which;
         thrown.Message.Should().StartWith("The PNG image (16x16, ").And.Contain("could not be decoded");
-        (thrown.InnerException is InvalidDataException or ImageFormatException).Should().BeTrue();
+        thrown.InnerException.Should().BeAssignableTo<ImageFormatException>();
     }
 
     [Fact]
