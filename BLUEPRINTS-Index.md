@@ -63,7 +63,7 @@ blueprints; the files here show them as far as ControlGallery uses them.
 
 **Beyond the sample**
 
-- [BLUEPRINTS-NotYetCovered.md](BLUEPRINTS-NotYetCovered.md) - Lists the testing topics that ControlGallery and its tests do not demonstrate yet - other hosting modes, the low-level entry point, run preferences, touch and game-style input, picture comparisons and more - with the AGENT-README section that documents each, so a reader looking for one of them knows the gap is known rather than hidden in another file
+- [BLUEPRINTS-NotYetCovered.md](BLUEPRINTS-NotYetCovered.md) - Lists the testing topics that ControlGallery and its tests do not demonstrate yet - other hosting modes, the low-level entry point, run preferences, touch and game-style input, picture comparisons, prerendered pages and more - with the AGENT-README section that documents each, so a reader looking for one of them knows the gap is known rather than hidden in another file
 
 ## Every recipe
 

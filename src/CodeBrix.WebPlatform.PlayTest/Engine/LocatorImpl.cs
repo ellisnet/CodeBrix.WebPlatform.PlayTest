@@ -351,13 +351,23 @@ internal sealed partial class LocatorImpl : ILocator
         // added is loading): its elements have no boxes and take no input. The reference library's element queries run
         // on the page's animation frames, which wait for that paint too.
         await PageImpl.BackendPage.Lifecycle.WaitForFirstPaintAsync(PageLifecycle.FirstPaintLimit, cancellationToken).ConfigureAwait(false);
-        // A stylesheet the page is loading (or applied only just now) is about to move the elements: wait for it.
-        await PageImpl.WaitForStylesheetsAsync(cancellationToken).ConfigureAwait(false);
+        var stylesheetLimit = DateTimeOffset.UtcNow + PageImpl.StylesheetWaitLimit;
         for (int attempt = 1; ; attempt++)
         {
             try
             {
-                var snapshot = await Backend.GetDomSnapshotAsync(PageImpl.BackendPage, cancellationToken).ConfigureAwait(false);
+                DomSnapshot snapshot;
+                do
+                {
+                    // A stylesheet the page is loading (or applied only just now) is about to move the elements: wait for it.
+                    await PageImpl.WaitForStylesheetsAsync(stylesheetLimit, cancellationToken).ConfigureAwait(false);
+                    snapshot = await Backend.GetDomSnapshotAsync(PageImpl.BackendPage, cancellationToken).ConfigureAwait(false);
+                    // An application adds its elements and its stylesheet in one go, and that may happen while the DOM is
+                    // being read. The browser reports the stylesheet's request before it answers: look again, and read
+                    // the DOM once more when the stylesheet has come.
+                    await Backend.FlushEventsAsync(cancellationToken).ConfigureAwait(false);
+                }
+                while (PageImpl.StylesheetsSettling && DateTimeOffset.UtcNow < stylesheetLimit);
                 var context = new QueryContext(Backend, PageImpl.BackendPage, snapshot, cancellationToken);
                 var nodes = await QueryEvaluator.EvaluateAsync(context, Query, snapshot.Document).ConfigureAwait(false);
                 return new Resolution { Context = context, Nodes = nodes };

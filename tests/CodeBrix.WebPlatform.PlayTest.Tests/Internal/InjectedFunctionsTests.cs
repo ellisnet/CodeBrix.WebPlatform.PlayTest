@@ -67,8 +67,12 @@ public class InjectedFunctionsTests
         await page.GetByTestId("key-area").FocusAsync();
         await page.Keyboard.DownAsync("Shift");
         await context.CloseAsync();
+        await using var prerendered = await PrerenderedSite.StartAsync();
+        await using var visitor = await launched.NewContextAsync();
+        var report = await PrerenderCheck.RunAsync(visitor, prerendered.Url, new[] { "/never", "/application", "/missing" }, new PrerenderCheckOptions { Timeout = 1000 });
 
         //Assert
+        report.Count(PrerenderOutcome.NotAttachedInTime).Should().Be(1, "the check watched a page, and so read its elements and console");
         var allowed = InjectedFunctions.All.Select(e => e.Code).Concat(developer).Concat(developer.Select(Evaluation.Normalize)).Select(t => t.Trim()).ToHashSet(StringComparer.Ordinal);
         var sent = Scripts(sink).ToList();
         sent.Should().NotBeEmpty();

@@ -48,7 +48,8 @@ The layers, top to bottom. Only the bottom three know which browser runs:
     Launch layer       PlayTestApplication + Hosting/: the backend in
                        process / as a separate program / attached
     Public API         Contracts/ (the familiar shapes) + the additions
-                       (Runner/, Evidence/ public types, PlayTestApplication)
+                       (Runner/, Evidence/ and Prerendering/ public types,
+                       PlayTestApplication)
     Engine             Engine/, Selectors/, Network/, Input/, Emulation/,
                        Evidence/: locator resolution, actionability,
                        auto-waiting, assertions, the event stream, routes,
@@ -61,6 +62,13 @@ The layers, top to bottom. Only the bottom three know which browser runs:
     Transport          System.Net.WebSockets + System.Text.Json
     Browser process    Browsers/: discovery, launch with a temporary profile,
                        teardown, the sweep of leftovers
+
+Every message of a browser passes Protocols/LoneSurrogates before it is
+parsed (ProtocolConnection's receive loop): half a surrogate pair - Chromium
+cuts long texts by UTF-16 units, and a page's own strings may hold one - is
+valid JSON that System.Text.Json refuses to read as a string, so it becomes
+U+FFFD there, once, for every text read later. Code that reads a message
+needs no care of its own.
 
 Everything above the back end speaks to IBrowserBackend in terms of
 capabilities ("find by role and name", "box of this element", "press this
@@ -158,6 +166,11 @@ REPOSITORY LAYOUT
                                                 artifacts, screenshot recording),
                                                 the WebGPU and sound information
                                                 (see "EVIDENCE AND ADD-ONS")
+      Prerendering/                             PrerenderCheck and its options,
+                                                report and outcomes: are a
+                                                site's prerendered pages
+                                                attached to (see "THE PRERENDER
+                                                CHECK")
       Protocols/                                IBrowserBackend and its two
                                                 implementations (Chromium/ for
                                                 Chrome and Edge, BiDi/ for
@@ -832,7 +845,11 @@ One resolution:
   1. the back end takes a DOM SNAPSHOT of the page (Protocols/DomModel.cs:
      Chromium DOM.getDocument depth -1 with shadow roots; BiDi node
      serialisation of the document node, maxDomDepth null, open shadow
-     trees). Keys: Chromium backend node ids, BiDi shared ids;
+     trees). Keys: Chromium backend node ids, BiDi shared ids. Chromium
+     shortens a text node's value to 10,000 UTF-16 units and an ellipsis
+     (DomNode.NodeValue then holds that); DOM.getOuterHTML and
+     DOMSnapshot.captureSnapshot (InnerHTMLAsync, InnerTextAsync) give texts
+     whole;
   2. Selectors/QueryEvaluator applies the steps in C#, from the document (or a
      scope element): CSS through the browser's own engine
      (DOM.querySelectorAll / locateNodes css, on the document and on each
@@ -930,6 +947,11 @@ read, action and assertion resolves through it):
     Firefox lays the page out unstyled at once and moves everything when the
     stylesheet arrives; Chromium does the same when the stylesheet is slow
     (it then paints before it). The set is cleared at every new document.
+    The question is asked again AFTER the DOM was read: the application adds
+    its elements and its stylesheet in one go, and when that happens while
+    the DOM is being read, the answer has the elements and the stylesheet's
+    request is reported just before it. The DOM is then read once more, when
+    the stylesheet has come (all inside the one limit).
   The reference library has no such rules: its element queries run in the
   page on animation frames, which come after those moments in practice. The
   cost is a few tens of milliseconds after a navigation, and the settling
@@ -1012,6 +1034,11 @@ and never block; the engine records, serves its waiters and queues the public
 events.
 
 Pages and popups
+  - Chromium: a command that is on its way when its page closes may get NO
+    answer at all (seen with Network.getResponseBody and DOM.getDocument).
+    ChromiumBackend.OnTargetDetached therefore ends the calls of that session
+    itself (ProtocolConnection.FailSession), after it has marked the page
+    closed; without that they wait for the command time limit of 30 s.
   - Chromium: every page target is auto-attached PAUSED. All set-up commands
     (Page, lifecycle, Network, focus emulation, the context's emulation:
     viewport, scheme, touch, locale, time zone) are SENT in order before
@@ -1433,6 +1460,79 @@ Sound (PlayTestApplication.Audio, PlayTestAudio, PlayTestAudioContext)
     starts without a gesture there (media.autoplay.default 0; the fixture's
     read-out shows "running").
 
+THE PRERENDER CHECK
+===================
+Prerendering/ answers one question about a CodeBrix.WebPlatform site: did the
+application attach to each prerendered page as it arrived? It is an addition
+of our own (nothing in the familiar API corresponds), built from what the
+library already had, with NO script: the guard test
+(Internal/InjectedFunctionsTests) runs it too. The public types are in the
+root namespace like every other.
+
+  PrerenderCheck.cs         the entry points; the workers that share the list
+  PrerenderedPageCheck.cs   one page in a tab of its own: open, read, watch
+  AttachSignals.cs          the platform's mark and its three console texts, and
+                            the reader that finds the mark in a document
+  PageAddresses.cs          the address form, the address file, the sitemap
+  PrerenderCheckReport.cs   passed or not, and the message
+
+WHAT IT RELIES ON. The browser code of CodeBrix.WebPlatform leaves four
+traces of an attach and no other, and AttachSignals holds them as constants.
+They are that repository's words: a change there must be made here, and
+nothing in either build notices when it is not.
+  - the attribute data-attach on the root element, in the document from the
+    build on; removed when the application is bound, on an attach AND after
+    a redraw;
+  - the console warning that begins AttachSignals.DrawnAfreshPrefix, written
+    before the attribute goes; the rest of it is the reason;
+  - the console warning that begins AttachSignals.StillWaitingPrefix, written
+    once when the application still waits for an answer or a piece of its code
+    after 30 s; the rest of it is the reason. It is no end: the attribute
+    stays, nothing is drawn, and the attach goes on when the answer or the
+    piece comes. So the check goes on watching, and uses the reason only when
+    its own time limit passes (PrerenderCheckOptions.DefaultTimeout, longer
+    than those 30 s for this purpose). What the browser saw - an error, a file
+    that did not arrive - is added to it, because the application cannot tell
+    a lost piece from a slow one;
+  - the console error that begins AttachSignals.StoppedPrefix; the attribute
+    then stays.
+
+HOW ONE PAGE IS JUDGED
+  1. GotoAsync to "commit"; a redirect or a status other than 200 is
+     CouldNotBeOpened. (304 is accepted: in a context that has the page in
+     its cache Firefox reports the revalidation's own status, Chrome and Edge
+     report 200. All three give the body.)
+  2. Was it prerendered? The NAVIGATION RESPONSE'S BODY says, never the DOM:
+     an application can be attached before anybody could look at the page. The
+     markup is scanned as a tokenizer would, because a page may well write
+     about the attribute in a text, a comment or its data block.
+  3. After DOMContentLoaded (before it, an element that is not parsed yet
+     looks like one whose mark is gone) the DOM snapshot is read until the
+     mark is gone or the time limit passes. The snapshot is asked of the back
+     end directly, not through a locator: a locator waits for the first paint
+     and for stylesheets, which say nothing about the attach.
+  4. The mark gone and no warning: looked at a SECOND time before "attached" is
+     said. The warning is written first, but console events and the answers to
+     commands come through the browser on different ways; one more round trip
+     lets the first catch up. Taking a page drawn afresh for an attached one
+     is the one mistake this check must not make.
+  Console messages are taken from the page's event as well as from
+  ConsoleMessagesAsync, which keeps only the latest ones.
+
+Whatever goes wrong with ONE page is that page's outcome (CouldNotBeOpened,
+with the exception's message), whatever the exception's type: the other pages
+keep theirs. A browser or context that goes away ends the check with the
+exception, because that says nothing about any page; so does a cancellation.
+A report with no attached page never passes, also
+with AllowNotPrerendered: such a check would have shown nothing.
+
+Tests: tests/.../Prerendering/. A page of a real prerendered application is
+not among the fixtures (the fixture application does not prerender). In its
+place Support/PrerenderedSite.cs serves plain documents WITHOUT script, one
+per outcome, and plays the application's part - removing the mark, writing to
+the console - from the test through EvaluateAsync, so the suite keeps its rule
+that no page carries a script of ours.
+
 THE INJECTED-FUNCTION CATALOGUE
 ===============================
 Internal/InjectedFunctions.cs holds EVERY piece of script of the library's
@@ -1849,9 +1949,9 @@ and the test output hold it).
     test's page. FIXED: see BROWSER DIFFERENCES MET.
   - Firefox LocatorImplTests.HoverAsync_shows_the_tooltip_and_moving_away_
     hides_it failed ONCE (message not captured). UNEXPLAINED; not seen
-    again in later full passes. Most likely the same cause as the
-    stylesheet-settle problem (BEFORE ANY LOCATOR LOOKS AT THE PAGE; the
-    tooltip test hovers right after a navigation), but that is not proved.
+    again in later full passes. Most likely the same cause as
+    BoundingBoxAsync_waits_for_a_stylesheet_... below (the tooltip test
+    hovers right after a navigation), but that is not proved.
   - Edge and Chrome MouseImplTests.Mouse_MoveAsync_with_
     steps_moves_continuously: "Last move: none". FIXED: the cause
     was input dropped before the new document's first paint; Chrome and
@@ -1875,17 +1975,20 @@ and the test output hold it).
     inside of the field only, away from the border and the ring. The
     consumer guide mentions the behaviour (WHAT FIREFOX CANNOT DO).
   - Firefox LocatorImplTests.BoundingBoxAsync_waits_for_a_stylesheet_the_
-    page_is_still_loading failed once in a full pass (it passed in the
-    pass before, and alone afterwards): the box read was the
-    UNSTYLED one (x 8, y 692.6, 1904 x 0 instead of 417, 556, 1086 x 192).
-    OPEN: the stylesheet wait is driven by network events only, with a
-    100 ms settling time (BEFORE ANY LOCATOR LOOKS AT THE PAGE). Either the
-    locator read the page between the frontend inserting its stylesheet
-    link and Firefox reporting that request, or Firefox needed longer than
-    the settling time to apply the stylesheet on a loaded machine. An exact
-    "stylesheets applied" check needs a new catalogue function (the owner's
-    decision); a longer settling time only narrows the window. Not
-    changed.
+    page_is_still_loading failed now and then, on a fast machine most of the
+    time: the box read was the UNSTYLED one (x 8, y 692.6, 1904 x 0 instead
+    of 417, 556, 1086 x 192). CAUSE (from the protocol log): the locator
+    asked for stylesheets in flight, found none and sent its DOM read; the
+    application drew its elements and its stylesheet link while Firefox was
+    reading; the stylesheet's network.beforeRequestSent came some
+    milliseconds BEFORE the DOM's answer, but nothing looked at it any more.
+    FIXED: the question is asked again after the DOM read (BEFORE ANY
+    LOCATOR LOOKS AT THE PAGE). The test opens the page several times.
+  - Firefox LocatorAssertionsImplTests.A_failed_assertion_says_what_it_
+    expected_what_it_saw_... failed once in a full pass with "Last seen:
+    (nothing could be read)": its time limit of 500 ms ended before Firefox
+    had answered the first read, under the load of the parallel tests. FIXED
+    in the test: a limit of 2 s.
   - WINDOWS, the first full run there: BrowserLifecycleGateTests left the
     launch folder behind ("The process cannot access the file 'DIPS' /
     'CrashpadMetrics-active.pma' / '000003.log' because it is being used by
@@ -1952,6 +2055,15 @@ and the test output hold it).
     finished on a loaded machine, or (as with the caret test) another
     parallel test's Firefox window took the focus between the two captures
     and changed the slider's look.
+  - PixelStatsTests.FromPng_and_typical_measurements_of_a_full_hd_capture_
+    are_fast ("Expected timings.Typical to be less than 1000.0, but found
+    3178.106") and Firefox BrowserContextImplTests.WaitForPageAsync_takes_
+    the_page_its_predicate_accepts (the popup's marker still "hidden" after
+    5000 ms, its WebAssembly just loaded) failed together ONCE in a full pass
+    on Linux, on a machine whose processors another program was using
+    completely. Both passed alone straight afterwards, the measurements in
+    297 ms. Both assert a time; most likely the machine's load, which is not
+    proved.
 
 
 NOT YET PROVED: WINDOWS, MACOS, ARM64
@@ -2010,8 +2122,7 @@ WHAT WAITS ON THE OWNER
   - The remaining TEMPORARY THINGS TO REMOVE.
   - Open technical choices: the stylesheet settle time (PageImpl.
     StylesheetSettleTime, 100 ms) is a heuristic - an exact "stylesheet
-    applied" check would need a new injected function (its regression test
-    failed once on Firefox, see FLAKES); the WebGpu
+    applied" check would need a new injected function; the WebGpu
     package's canvas has an aria-label but no role (the ControlGallery
     sample sets role="img" itself; the cleaner fix is in that package).
 
@@ -2629,4 +2740,9 @@ PlayTestWebGpu: addition
 PlayTestWebGpuInfo: addition
 PlayTestAudio: addition
 PlayTestAudioContext: addition
+PrerenderCheck: addition
+PrerenderCheckOptions: addition
+PrerenderCheckReport: addition
+PrerenderedPageResult: addition
+PrerenderOutcome: addition
 [end of parity-record]

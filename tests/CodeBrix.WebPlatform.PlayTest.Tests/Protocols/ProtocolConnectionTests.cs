@@ -42,6 +42,35 @@ public class ProtocolConnectionTests
     }
 
     [Fact]
+    public async Task Half_a_character_in_a_message_reads_as_the_replacement_character()
+    {
+        //Arrange
+        var token = TestContext.Current.CancellationToken;
+        var (server, client, peer) = await LoopbackWebSocketServer.ConnectAsync(ChromiumDialect.Instance, token);
+        // Disposed in reverse order: the fake browser goes first, so the client does not wait for a close reply.
+        await using var clientScope = client;
+        await using var serverScope = server;
+        var seen = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = client.Subscribe("Test.event", e => seen.TrySetResult(e.Params.GetProperty("text").GetString()));
+
+        //Act
+        var read = client.SendAsync("Test.read", null, null, null, token);
+        var refused = client.SendAsync("Test.refuse", null, null, null, token);
+        var first = await LoopbackWebSocketServer.ReceiveJsonAsync(peer, token);
+        var second = await LoopbackWebSocketServer.ReceiveJsonAsync(peer, token);
+        long Id(string method) => (first.GetProperty("method").GetString() == method ? first : second).GetProperty("id").GetInt64();
+        await LoopbackWebSocketServer.SendTextAsync(peer, "{\"method\":\"Test.event\",\"params\":{\"text\":\"\\udc00\"}}", token);
+        await LoopbackWebSocketServer.SendTextAsync(peer, "{\"id\":" + Id("Test.read") + ",\"result\":{\"text\":\"\\ud808\\udc00\\ud808\\u2026\"}}", token);
+        await LoopbackWebSocketServer.SendTextAsync(peer, "{\"id\":" + Id("Test.refuse") + ",\"error\":{\"code\":-1,\"message\":\"no \\ud808\"}}", token);
+        Func<Task> act = () => refused;
+
+        //Assert
+        (await read).GetProperty("text").GetString().Should().Be("\U00012000\ufffd…");
+        (await seen.Task.WaitAsync(TimeSpan.FromSeconds(5), token)).Should().Be("\ufffd");
+        (await act.Should().ThrowAsync<ProtocolErrorException>()).Which.ProtocolMessage.Should().Be("no \ufffd");
+    }
+
+    [Fact]
     public async Task SendAsync_matches_replies_that_arrive_out_of_order()
     {
         //Arrange
@@ -265,6 +294,32 @@ public class ProtocolConnectionTests
         thrown.Code.Should().Be("-32000");
         thrown.Method.Should().Be("DOM.describeNode");
         thrown.Message.Should().Be("Test browser refused 'DOM.describeNode': Could not find node with given id (-32000).");
+    }
+
+    [Fact]
+    public async Task FailSession_ends_the_calls_of_that_session_only()
+    {
+        //Arrange
+        var token = TestContext.Current.CancellationToken;
+        var (server, client, peer) = await LoopbackWebSocketServer.ConnectAsync(ChromiumDialect.Instance, token);
+        await using var clientScope = client;
+        await using var serverScope = server;
+        var gone = client.SendAsync("DOM.getDocument", null, "closed-page", null, token);
+        await LoopbackWebSocketServer.ReceiveJsonAsync(peer, token);
+        var other = client.SendAsync("DOM.getDocument", null, "open-page", null, token);
+        var command = await LoopbackWebSocketServer.ReceiveJsonAsync(peer, token);
+
+        //Act
+        client.FailSession("closed-page");
+        Func<Task> act = () => gone.WaitAsync(TimeSpan.FromSeconds(5), token);
+
+        //Assert
+        var thrown = (await act.Should().ThrowAsync<ProtocolErrorException>()).And;
+        thrown.Method.Should().Be("DOM.getDocument");
+        thrown.ProtocolMessage.Should().Contain("not found");
+        other.IsCompleted.Should().BeFalse();
+        await LoopbackWebSocketServer.SendTextAsync(peer, "{\"id\":" + command.GetProperty("id").GetInt64() + ",\"sessionId\":\"open-page\",\"result\":{\"value\":1}}", token);
+        (await other).GetProperty("value").GetInt32().Should().Be(1);
     }
 
     [Fact]

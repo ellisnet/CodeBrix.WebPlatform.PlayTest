@@ -234,7 +234,7 @@ public class LocatorAssertionsImplTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         //Act
-        Func<Task> wrongText = () => Expect(hello, "The greeting is wrong").ToHaveTextAsync("Goodbye", new() { Timeout = 500 });
+        Func<Task> wrongText = () => Expect(hello, "The greeting is wrong").ToHaveTextAsync("Goodbye", new() { Timeout = 2000 });
         var thrown = await wrongText.Should().ThrowAsync<PlayTestAssertionException>();
         var elapsed = clock.Elapsed;
         Func<Task> missing = () => Expect(page.GetByTestId("no-such-element")).Not.ToHaveTextAsync("x", new() { Timeout = 300 });
@@ -245,10 +245,10 @@ public class LocatorAssertionsImplTests
         thrown.Which.Message.Should().Contain("Locator expected to have text \"Goodbye\"");
         thrown.Which.Message.Should().Contain("Locator: GetByTestId(\"text-hello\")");
         thrown.Which.Message.Should().Contain("Last seen: \"Hello, PlayTest\"");
-        thrown.Which.Message.Should().Contain("Timeout: 500 ms");
+        thrown.Which.Message.Should().Contain("Timeout: 2000 ms");
         thrown.Which.Message.Should().Contain("Call log:");
-        thrown.Which.Message.Should().Contain("Expect \"ToHaveTextAsync\" with timeout 500ms");
-        elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(450));
+        thrown.Which.Message.Should().Contain("Expect \"ToHaveTextAsync\" with timeout 2000ms");
+        elapsed.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(1950));
         (await missing.Should().ThrowAsync<PlayTestAssertionException>()).Which.Message.Should().Contain("expected not to have text");
         (await notVisible.Should().ThrowAsync<PlayTestAssertionException>()).Which.Message.Should().Contain("Locator expected not to be visible");
     }

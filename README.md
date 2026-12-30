@@ -39,6 +39,7 @@ A test run needs at least one supported browser installed on the machine: Google
 * Network observation (requests, responses, bodies, WebSocket connections and frames, console messages, page errors) and interception (fulfil, abort, delay or change a request by URL pattern)
 * Page and element screenshots, a `Stable` option that waits for a settled picture, and pixel statistics for checking rendered canvases - WebGPU included - by colour shares, bounds and differences
 * WebGPU launch control with adapter information, and observation of the page's audio contexts
+* A check of a site's prerendered pages: `PrerenderCheck` opens every one and fails the test, with the application's own reason, when the application drew a page afresh, stopped or never attached to it
 * Runner support for xUnit v3: `[PlayTestFact]` / `[PlayTestTheory]` with `[PlayTestBrowser]` for one result row per browser and a choice of failing or skipping when a browser is missing, `[PlayTestOrientation]` for landscape (1920x1080) or portrait (1080x1920) pages, command-line switches, environment variables and project properties for the run's preferences, headed mode with SlowMo, automatic failure screenshots and reports, and screenshot recording
 * Chrome, Edge and Firefox on Windows, Linux and macOS; a call that needs something Firefox's protocol cannot do fails with a message that says so
 * No Node.js: nothing here uses, needs or talks to it

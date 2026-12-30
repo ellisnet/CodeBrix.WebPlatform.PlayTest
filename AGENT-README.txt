@@ -38,6 +38,9 @@ What the package gives a test project:
       Stable option, PixelStats for statistical checks of rendered pixels,
       WebGPU launch control and information, audio-context observation, and
       game-style input (held keys, continuous pointer movement).
+    * PrerenderCheck: opens every prerendered page of a site and fails the
+      test when the application did not attach to one of them (see
+      PRERENDERED PAGES: PrerenderCheck).
 
 It is the web sibling of CodeBrix.Platform.PlayTest (the test package for
 CodeBrix.Platform desktop applications): the attribute names, preference
@@ -632,6 +635,17 @@ LOCATORS
     IsEnabledAsync, IsDisabledAsync, IsCheckedAsync, IsEditableAsync,
     BoundingBoxAsync, CountAsync. WaitForAsync(new() { State =
     WaitForSelectorState.Visible }) waits for a state.
+  - VERY LONG TEXTS: Chrome and Edge hand out at most the first 10,000
+    characters of ONE run of text (a DOM text node; a character outside the
+    first Unicode plane, such as an emoji or a cuneiform sign, counts as
+    two) and put an ellipsis in place of the rest. TextContentAsync,
+    GetByText, HasText and the text assertions work on that; Firefox gives
+    them the whole text. InnerTextAsync, InnerHTMLAsync and the assertions
+    with UseInnerText = true read the whole text on every browser.
+  - HALF A CHARACTER (one unit of a surrogate pair: where a long text was cut,
+    or in a page's own broken string) reads as U+FFFD, the replacement
+    character, in every text the library returns: element texts, attributes,
+    EvaluateAsync results, console messages and page errors.
 
 
 ACTIONS AND AUTO-WAITING
@@ -1362,6 +1376,170 @@ To run a test on Chrome and Edge only, name them:
 [PlayTestBrowser(Browser.Chrome, Browser.Edge)].
 
 
+PRERENDERED PAGES: PrerenderCheck
+=================================
+A CodeBrix.WebPlatform frontend built with prerendering sends pages whose
+text is in the HTML; the application then ATTACHES to the page that is there
+instead of drawing it. When the page does not suit it, the application draws
+the page afresh in place. That page looks right and works, so no person and
+no ordinary test notices that every visitor's browser throws the prerendered
+page away; only a line on the console says so. PrerenderCheck opens every
+prerendered page and fails the test when one was not attached to:
+
+    using System.Threading.Tasks;
+    using CodeBrix.WebPlatform.PlayTest;
+    using Xunit;
+
+    public sealed class PrerenderedPagesTests(AppFixture fixture) : IClassFixture<AppFixture>
+    {
+        [PlayTestFact]
+        [PlayTestBrowser(Browser.Chrome)]
+        public async Task The_application_attaches_to_every_prerendered_page()
+        {
+            // The list the frontend build wrote: one address per line.
+            var addresses = PrerenderCheck.ReadAddressFile(AppFixture.PrerenderedPagesFile);
+
+            await PrerenderCheck.ExpectAttachedAsync(fixture.Application, addresses);
+        }
+    }
+
+(AppFixture is the fixture of COMPLETE EXAMPLES; PrerenderedPagesFile is the
+path of the list, a string of your own.)
+
+THE LIST is written by the frontend build of CodeBrix.WebPlatform, one file for
+each frontend application, in the backend project's folder:
+
+    frontend-built/_codebrix-prerendered/pages.txt          the application at
+                                                            the site's root
+    frontend-built/<name>/_codebrix-prerendered/pages.txt   a named one
+
+It holds only pages that were really prerendered, and it is there after a
+RELEASE frontend build only, when at least one page was. In place of
+ReadAddressFile the platform's Core library, which every backend brings, can
+read it; it knows the folder and the file name, and gives an empty list where
+there is no file:
+
+    using CodeBrix.WebPlatform.Core.Applications;
+    using CodeBrix.WebPlatform.Core.PreRendering;
+
+    var addresses = PreRenderedPages.ReadList("backend/MyApp.Api/frontend-built",
+        FrontendApplication.Default);      // or FrontendApplication.Named("sales")
+
+The members (static class PrerenderCheck)
+  ExpectAttachedAsync(PlayTestApplication application,
+                      IEnumerable<string> addresses,
+                      PrerenderCheckOptions options = null)
+  ExpectAttachedAsync(IBrowserContext context, string baseUrl,
+                      IEnumerable<string> addresses,
+                      PrerenderCheckOptions options = null)
+      Opens every address and throws PlayTestAssertionException unless the
+      check passed. The message gives the counts, the failed pages with their
+      outcome and reason (the first ones, with a count of the rest) and what
+      to do about each kind. Returns the PrerenderCheckReport.
+  RunAsync(...)  the same two forms: returns the report and does NOT fail on
+      a page that is not attached. For a report of your own, or to fail later
+      with report.ThrowIfFailed().
+  ReadAddressFile(string path)
+      IReadOnlyList<string> from a text file with ONE ADDRESS PER LINE, UTF-8,
+      LF or CRLF, blank lines skipped. A line that is no address, or a file
+      that is not there, throws PlayTestException. An empty file gives no
+      address, and the check then fails.
+  ReadSitemapAsync(string baseUrl)
+      The addresses in the site's own /sitemap.xml and the files it names,
+      fetched from the site under test (pass app.BaseUrl) whatever host the
+      sitemap names. See below.
+
+  - Addresses start at the site's root and are percent-encoded: "/",
+    "/sources/7". Anything else throws ArgumentException; the site's own
+    address is app.BaseUrl or the baseUrl argument.
+  - The form with the application uses a fresh context of the current case's
+    browser, and closes it. The form with a context is for pages opened with
+    a state of your own (a colour scheme, a saved state, a narrow viewport);
+    the context stays open.
+  - Each address is opened in a new page, which is closed again.
+
+PrerenderCheckOptions
+  Timeout              milliseconds for ONE page, from opening its address to
+                       the end of its attach. Default 45000, longer than the
+                       30 s after which an application that still waits for
+                       an answer or a piece of its code says so on the
+                       console (it goes on waiting, and the page stays as it
+                       arrived), so that reason reaches the report. With a
+                       limit under 30 s it does not. 0: no limit; a page
+                       that waits for ever then keeps the check waiting.
+  PagesAtOnce          how many pages are open at the same time. Default 4.
+                       The results keep the order of the addresses.
+  AllowNotPrerendered  true: a page that is not prerendered is reported but is
+                       no failure. Default false: the list says it should be
+                       prerendered. At least one page must be attached all the
+                       same, or the check fails.
+
+PrerenderCheckReport: Pages (every PrerenderedPageResult, in the order of the
+addresses: Address, Outcome, Reason), Failures, Passed, Count(outcome), Site,
+Message, ThrowIfFailed().
+
+The outcomes (PrerenderOutcome), and what to do
+  Attached           The application attached to the page as it arrived. Good.
+  DrawnAfresh        The application drew the page again in place. The page
+                     breaks the rule THE PAGE THE APPLICATION DRAWS BEFORE IT
+                     IS ATTACHED MUST BE THE PAGE THE BUILD MACHINE DREW.
+                     Reason is the application's own and says what did not
+                     agree. Look in the page's components for what a build
+                     machine cannot know or answers differently - the time,
+                     the window's size, a saved setting, who is signed in, a
+                     random value - and let it wait for
+                     codebrix_webplatform::browser::attached().await before
+                     it changes what is drawn. A page that cannot keep the
+                     rule should not be prerendered.
+  Stopped            A part of the page the application expected was not there
+                     at all, so it stopped: the page stays as it arrived and
+                     nothing on it works. Reason is the console error.
+  NotAttachedInTime  The page still waited for its application when the time
+                     limit ended. The page can be read, but nothing of the
+                     application works on it yet. Reason begins with the
+                     application's own when it wrote one: it was still
+                     waiting for an answer (a request the backend did not
+                     answer, or one asked again without end) or for a piece
+                     of its code that did not load. Without one it says how
+                     long the page waited: the application did not load or
+                     failed early, or the time limit is too short for it to
+                     say more. Then come an uncaught error, a console error
+                     and a file that did not arrive, when the browser
+                     reported one. Look for that request or file: make the
+                     backend answer it, or build the frontend again and
+                     restart the backend when a file is missing.
+  NotPrerendered     The server sent the application's own page: the build
+                     left this page out (its report says why), prerendering is
+                     off, the build was a Debug build, or the backend was
+                     started before the build.
+  CouldNotBeOpened   Nothing answered, the status was not 200 (a prerendered
+                     page is answered 200 at its own address), the server
+                     redirected, or the page went away or could not be read
+                     while it was checked. Reason has the status or the error.
+                     The other pages are checked all the same; only a browser
+                     or a context that is gone ends the check with an
+                     exception.
+
+Without the build's list: the sitemap
+    var addresses = await PrerenderCheck.ReadSitemapAsync(app.BaseUrl);
+    await PrerenderCheck.ExpectAttachedAsync(app, addresses, new() { AllowNotPrerendered = true });
+
+  A sitemap lists the site's PUBLIC pages, not exactly the prerendered ones.
+  Expect NotPrerendered for some of them (a page with prerendering switched
+  off, or one the build left out) and allow it as above; look at
+  report.Pages to see which. Pages that are prerendered but not in the
+  sitemap are not checked, so prefer the build's list where you have it. A
+  site without a sitemap throws PlayTestException.
+
+Browsers and time
+  - The check works the same on Chrome, Edge and Firefox. A page is as good
+    as its attach in each, so check on every browser you support; opening a
+    page takes longest on Firefox, so for a site of very many pages run the
+    whole list on Chrome and a part of it on the others.
+  - Text that differs while the page's structure is the same is not
+    something the application can notice, so this check cannot report it.
+
+
 EXIT CODES AND RUN SUMMARIES
 ============================
   - All selected tests passed (or some skipped): exit code 0.
@@ -1710,6 +1888,9 @@ COMMON PITFALLS TO AVOID
   - Relying on the old library's 1280 x 720 viewport: here it is 1920 x 1080
     (or 1080 x 1920 in portrait).
   - Treating "Zero tests ran" with exit code 0 as success in CI.
+  - Taking a prerendered page that looks right for one the application
+    attached to: a page drawn afresh looks the same. Check with
+    PrerenderCheck.
 
 
 WHAT THIS PACKAGE DOES NOT DO
@@ -1757,6 +1938,8 @@ WORKING EXAMPLES ON GITHUB
       https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/tree/main/tests/CodeBrix.WebPlatform.PlayTest.Tests/Evidence
     attributes and preferences
       https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/tree/main/tests/CodeBrix.WebPlatform.PlayTest.Tests/Runner
+    prerendered pages
+      https://github.com/ellisnet/CodeBrix.WebPlatform.PlayTest/tree/main/tests/CodeBrix.WebPlatform.PlayTest.Tests/Prerendering
 
 
 QUICK REFERENCE CARD
@@ -1800,6 +1983,9 @@ Evidence:     ScreenshotAsync(new() { Stable = true }); PixelStats.FromPng(bytes
               failures: bin/<cfg>/<tfm>/TestResults/PlayTest/...
               --screenshotfolder <empty folder>
 GPU / sound:  app.WebGpu.RequireAdapter(); app.Audio.WaitForRunningAsync(page)
+Prerendered:  await PrerenderCheck.ExpectAttachedAsync(app, PrerenderCheck.ReadAddressFile(path))
+              PrerenderCheck.RunAsync(...) -> report without failing;
+              PrerenderCheckOptions { Timeout, PagesAtOnce, AllowNotPrerendered }
 Switches:     --browser --missing-browser --orientation --theme --headed
               --headless --audible --muted --screenshotfolder
 Environment:  CODEBRIX_PLAYTEST_BROWSER / _MISSING_BROWSER / _ORIENTATION /

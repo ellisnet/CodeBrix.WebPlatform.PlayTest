@@ -39,14 +39,14 @@ internal sealed partial class PageImpl
     }
 
     /// <summary>
-    /// Waits until no stylesheet of the current document is loading and the last one had its settling time, at most
-    /// <see cref="StylesheetWaitLimit"/>. Returns at once in the usual case (nothing loading).
+    /// Waits until no stylesheet of the current document is loading and the last one had its settling time. Returns at
+    /// once in the usual case (nothing loading).
     /// </summary>
+    /// <param name="limit">When the wait ends whatever is loading (<see cref="StylesheetWaitLimit"/> after the call began).</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The wait.</returns>
-    internal async Task WaitForStylesheetsAsync(CancellationToken cancellationToken)
+    internal async Task WaitForStylesheetsAsync(DateTimeOffset limit, CancellationToken cancellationToken)
     {
-        var limit = DateTimeOffset.UtcNow + StylesheetWaitLimit;
         while (true)
         {
             Task change;

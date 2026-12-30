@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using CodeBrix.WebPlatform.PlayTest.Tests.Support;
@@ -48,6 +49,30 @@ public class ResponseImplTests
         bytes.Length.Should().Be(System.Text.Encoding.UTF8.GetByteCount(text));
         response.Request.Url.Should().Be(response.Url);
         (await response.FinishedAsync()).Should().BeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(AllBrowsers.Each), MemberType = typeof(AllBrowsers))]
+    public async Task TextAsync_does_not_wait_for_a_page_that_closes_meanwhile(Browser browser)
+    {
+        // Chrome often leaves the question for a body without an answer when the page goes away first, so several rounds of
+        // several pages are closed with the question on its way.
+        await using var site = await PrerenderedSite.StartAsync();
+        for (int round = 0; round < 6; round++)
+        {
+            //Arrange
+            await using var context = await BrowserTest.NewContextAsync(browser);
+            var pages = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => context.NewPageAsync()));
+            var responses = await Task.WhenAll(pages.Select(p => p.GotoAsync(site.Url + "never")));
+
+            //Act
+            var texts = responses.Select(r => r.TextAsync()).ToArray();
+            await context.CloseAsync();
+            var failures = await Task.WhenAll(texts.Select(async t => await Record.ExceptionAsync(() => t.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))));
+
+            //Assert
+            failures.Should().OnlyContain(e => e == null || e is PlayTestException);
+        }
     }
 
     [Theory]

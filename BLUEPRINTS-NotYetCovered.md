@@ -138,6 +138,15 @@ conventions the code blocks follow.
   (`GetByRole(..., new() { Description = ... })`) (the AGENT-README sections
   ASSERTIONS and LOCATORS document them).
 
+**Prerendered pages**
+
+- Checking that the application attaches to every prerendered page of a site
+  rather than drawing it afresh, with `PrerenderCheck.ExpectAttachedAsync` and
+  the build's list of prerendered pages, or the site's sitemap with
+  `AllowNotPrerendered` (the AGENT-README section PRERENDERED PAGES:
+  PrerenderCheck documents it, with a complete test). ControlGallery does not
+  prerender its pages.
+
 **Moving an existing test suite**
 
 - Moving a whole existing browser-test project onto PlayTest: the project-file

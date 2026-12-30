@@ -609,6 +609,11 @@ internal sealed partial class ChromiumBackend : IBrowserBackend
         {
             MarkTargetGone(targetId);
         }
+        if (sessionId != null)
+        {
+            // After the page is marked closed, so that whoever waited for an answer finds it closed.
+            client.Connection.FailSession(sessionId);
+        }
     }
 
     private void OnTargetDestroyed(ProtocolEvent protocolEvent)

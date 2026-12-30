@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -165,7 +166,7 @@ internal sealed class ProtocolConnection : IAsyncDisposable
         long id = Interlocked.Increment(ref nextId);
         byte[] bytes = Serialize(id, method, ToParameters(parameters), sessionId);
 
-        var call = new PendingCall(method);
+        var call = new PendingCall(method, sessionId);
         pending[id] = call;
         // The close path sets "closed" BEFORE it fails the pending calls, so a call registered after that
         // sweep is caught here instead of waiting forever.
@@ -299,6 +300,24 @@ internal sealed class ProtocolConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// Fails every call still under way on a session the browser has detached, with the error the browser gives a command
+    /// sent on it later. Chrome leaves some of them without any answer (Network.getResponseBody and DOM.getDocument among
+    /// them) when the page goes first, and they would wait until <see cref="CommandTimeout"/>.
+    /// </summary>
+    /// <param name="sessionId">The Chromium flat-session id.</param>
+    public void FailSession(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sessionId);
+        foreach (var pair in pending)
+        {
+            if (string.Equals(pair.Value.SessionId, sessionId, StringComparison.Ordinal) && pending.TryRemove(pair.Key, out var call))
+            {
+                call.Fail(new ProtocolErrorException(Label, call.Method, "-32001", "Session with given id not found: the page closed before the answer"));
+            }
+        }
+    }
+
+    /// <summary>
     /// Ends the connection at once with a reason (for example "the browser process exited"); every
     /// pending call fails with it. The first reason given wins.
     /// </summary>
@@ -411,6 +430,8 @@ internal sealed class ProtocolConnection : IAsyncDisposable
 
                 if (reason == null)
                 {
+                    // Half a character in a text would make the text unreadable; the buffer is this loop's own.
+                    LoneSurrogates.Replace(MemoryMarshal.AsMemory(buffer.WrittenMemory).Span);
                     HandleMessage(buffer.WrittenMemory);
                     if (buffer.Capacity > KeepBufferBelow)
                     {
@@ -713,12 +734,15 @@ internal sealed class ProtocolConnection : IAsyncDisposable
     {
         private readonly TaskCompletionSource<JsonElement> completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public PendingCall(string method)
+        public PendingCall(string method, string sessionId)
         {
             Method = method;
+            SessionId = sessionId;
         }
 
         public string Method { get; }
+
+        public string SessionId { get; }
 
         public Task<JsonElement> Task => completion.Task;
 

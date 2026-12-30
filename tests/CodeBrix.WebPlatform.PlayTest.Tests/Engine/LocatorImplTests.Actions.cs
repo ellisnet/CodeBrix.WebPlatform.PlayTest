@@ -379,7 +379,8 @@ public partial class LocatorImplTests
     public async Task BoundingBoxAsync_waits_for_a_stylesheet_the_page_is_still_loading(Browser browser)
     {
         // The stylesheet is held back by a route for half a second: the page shows its elements unstyled meanwhile
-        // (Firefox) or not at all (Chromium). The box must be the one the styled page has.
+        // (Firefox) or not at all (Chromium). The box must be the one the styled page has. Several rounds, because the
+        // application may draw at any moment of the call: before it, or while the call reads the page.
         //Arrange
         var (context, page) = await BrowserTest.NewPageAsync(browser);
         await using var owner = context;
@@ -389,15 +390,19 @@ public partial class LocatorImplTests
             await route.ContinueAsync();
         });
         var area = page.GetByTestId("pointer-area");
+        var url = await BrowserTest.SiteUrlAsync("/input");
 
-        //Act
-        await page.GotoAsync(await BrowserTest.SiteUrlAsync("/input"));
-        var box = await area.BoundingBoxAsync();
-        await BrowserTest.WaitForStylesheetAsync(page);
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        var settled = await area.BoundingBoxAsync();
+        for (int round = 0; round < 5; round++)
+        {
+            //Act
+            await page.GotoAsync(url);
+            var box = await area.BoundingBoxAsync();
+            await BrowserTest.WaitForStylesheetAsync(page);
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            var settled = await area.BoundingBoxAsync();
 
-        //Assert
-        (box.X, box.Y, box.Width, box.Height).Should().Be((settled.X, settled.Y, settled.Width, settled.Height));
+            //Assert
+            (box.X, box.Y, box.Width, box.Height).Should().Be((settled.X, settled.Y, settled.Width, settled.Height), "round " + round);
+        }
     }
 }
