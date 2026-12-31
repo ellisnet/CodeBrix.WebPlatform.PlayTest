@@ -19,8 +19,8 @@
       CodeBrix.WebPlatform.Core EXACTLY at the WebPlatformPackageVersion below). Both are published packages from
       nuget.org: set a version here only once nuget.org serves it (see MAINTAINER-README.txt, THE PACKAGES).
     -->
-    <WebPlatformPackageVersion>1.0.340.542</WebPlatformPackageVersion>
-    <WebGpuPackageVersion>1.0.340.1091</WebGpuPackageVersion>
+    <WebPlatformPackageVersion>1.0.364.1356</WebPlatformPackageVersion>
+    <WebGpuPackageVersion>1.0.365.219</WebGpuPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>

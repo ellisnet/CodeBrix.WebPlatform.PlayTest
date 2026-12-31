@@ -23,7 +23,7 @@
       ONE version for every CodeBrix.WebPlatform package, the same as in the build program's project file
       (build/PlayTestSite.BuildFrontend): published, from nuget.org (see MAINTAINER-README.txt, THE PACKAGES).
     -->
-    <WebPlatformPackageVersion>1.0.340.542</WebPlatformPackageVersion>
+    <WebPlatformPackageVersion>1.0.364.1356</WebPlatformPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
